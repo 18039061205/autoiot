@@ -1,0 +1,154 @@
+:root {
+  --el-color-primary: #1677ff;
+  --page-bg: #f5f7fa;
+  --card-border: #e5e7eb;
+  --text-main: #1f2937;
+  --text-muted: #6b7280;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page-bg);
+  color: var(--text-main);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 14px;
+}
+
+.layout {
+  min-height: 100vh;
+}
+
+.topbar {
+  height: 60px;
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  padding: 0 24px;
+  background: #fff;
+  border-bottom: 1px solid var(--card-border);
+}
+
+.brand {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  color: #111827;
+  white-space: nowrap;
+}
+
+.menu {
+  flex: 1;
+}
+
+.user-trigger {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  color: var(--text-main);
+  white-space: nowrap;
+}
+
+.content {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.page-title {
+  margin: 0 0 16px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.card {
+  background: #fff;
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+}
+
+.stat-card {
+  padding: 20px;
+}
+
+.stat-label {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.stat-value {
+  margin-top: 8px;
+  font-size: 28px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.pagination {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--page-bg);
+}
+
+.login-card {
+  width: 380px;
+  padding: 32px;
+  background: #fff;
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+}
+
+.login-brand {
+  margin-bottom: 8px;
+  text-align: center;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  color: #111827;
+}
+
+.login-subtitle {
+  margin-bottom: 28px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.placeholder {
+  padding: 80px 20px;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.placeholder h3 {
+  margin: 16px 0 8px;
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--text-main);
+}
+
+.grant-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}

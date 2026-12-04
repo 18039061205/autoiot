@@ -1,0 +1,30 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: autoiot-system
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://47.108.168.45:3306/autoiot?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: root
+    password: "yd@123456"
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 47.108.168.45:8848
+        namespace: public
+        username: nacos
+        password: "yd@123456"
+        ip: 127.0.0.1
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    worker-id: 2
+    datacenter-id: 1
+    db-config:
+      logic-delete-field: isDeleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0

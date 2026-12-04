@@ -1,0 +1,25 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: autoiot-auth
+  data:
+    redis:
+      host: 47.108.168.45
+      port: 6379
+      database: 0
+      password: "yd@123456"
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 47.108.168.45:8848
+        namespace: public
+        username: nacos
+        password: "yd@123456"
+        ip: 127.0.0.1
+
+jwt:
+  secret: autoiot-jwt-secret-key-please-change-in-production-2026
+  blacklist-prefix: "autoiot:jwt:blacklist:"
+  ttl-hours: 12
