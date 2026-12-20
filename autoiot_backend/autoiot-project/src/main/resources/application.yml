@@ -1,0 +1,45 @@
+server:
+  port: 8083
+
+spring:
+  config:
+    import:
+      - optional:file:./.env[.properties]
+      - optional:file:../.env[.properties]
+      - optional:file:../../.env[.properties]
+  application:
+    name: autoiot-project
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: ${AUTOIOT_MYSQL_URL:jdbc:mysql://127.0.0.1:3306/autoiot?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true}
+    username: ${AUTOIOT_MYSQL_USERNAME:root}
+    password: ${AUTOIOT_MYSQL_PASSWORD:}
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${AUTOIOT_NACOS_SERVER_ADDR:127.0.0.1:8848}
+        namespace: ${AUTOIOT_NACOS_NAMESPACE:public}
+        username: ${AUTOIOT_NACOS_USERNAME:}
+        password: ${AUTOIOT_NACOS_PASSWORD:}
+        ip: ${AUTOIOT_SERVICE_IP:127.0.0.1}
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    baseline-version: 0
+    locations: classpath:db/migration
+    user: ${AUTOIOT_FLYWAY_USER:${AUTOIOT_MYSQL_USERNAME:root}}
+    password: ${AUTOIOT_FLYWAY_PASSWORD:${AUTOIOT_MYSQL_PASSWORD:}}
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    worker-id: 3
+    datacenter-id: 1
+    db-config:
+      logic-delete-field: isDeleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+autoiot:
+  internal-api-key: "${AUTOIOT_INTERNAL_API_KEY:?AUTOIOT_INTERNAL_API_KEY must be set}"

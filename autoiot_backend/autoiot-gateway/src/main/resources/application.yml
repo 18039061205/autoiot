@@ -1,0 +1,50 @@
+server:
+  port: 8080
+
+spring:
+  config:
+    import:
+      - optional:file:./.env[.properties]
+      - optional:file:../.env[.properties]
+      - optional:file:../../.env[.properties]
+  application:
+    name: autoiot-gateway
+  data:
+    redis:
+      host: ${AUTOIOT_REDIS_HOST:127.0.0.1}
+      port: ${AUTOIOT_REDIS_PORT:6379}
+      database: 0
+      password: ${AUTOIOT_REDIS_PASSWORD:}
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${AUTOIOT_NACOS_SERVER_ADDR:127.0.0.1:8848}
+        namespace: ${AUTOIOT_NACOS_NAMESPACE:public}
+        username: ${AUTOIOT_NACOS_USERNAME:}
+        password: ${AUTOIOT_NACOS_PASSWORD:}
+        ip: ${AUTOIOT_SERVICE_IP:127.0.0.1}
+    gateway:
+      discovery:
+        locator:
+          enabled: false
+      routes:
+        - id: autoiot-auth
+          uri: lb://autoiot-auth
+          predicates:
+            - Path=/auth/**
+        - id: autoiot-system
+          uri: lb://autoiot-system
+          predicates:
+            - Path=/system/**
+        - id: autoiot-project
+          uri: lb://autoiot-project
+          predicates:
+            - Path=/project/**
+
+jwt:
+  secret: "${AUTOIOT_JWT_SECRET:?AUTOIOT_JWT_SECRET must be set}"
+  blacklist-prefix: "${AUTOIOT_JWT_BLACKLIST_PREFIX:autoiot:jwt:blacklist:}"
+  user-revoked-before-prefix: "${AUTOIOT_JWT_USER_REVOKED_PREFIX:autoiot:jwt:user-revoked-before:}"
+
+autoiot:
+  internal-api-key: "${AUTOIOT_INTERNAL_API_KEY:?AUTOIOT_INTERNAL_API_KEY must be set}"
