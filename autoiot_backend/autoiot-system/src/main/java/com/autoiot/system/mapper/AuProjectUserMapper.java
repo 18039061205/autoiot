@@ -10,4 +10,7 @@ public interface AuProjectUserMapper extends BaseMapper<AuProjectUser> {
 
     @Delete("DELETE FROM au_project_user WHERE user_id = #{userId}")
     int deleteByUserIdPhysically(@Param("userId") Long userId);
+
+    @Delete("DELETE FROM au_project_user WHERE user_id = #{userId} AND (project_role IS NULL OR project_role <> #{role})")
+    int deleteByUserIdAndRoleNotPhysically(@Param("userId") Long userId, @Param("role") Integer role);
 }

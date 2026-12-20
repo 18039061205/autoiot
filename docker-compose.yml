@@ -4,7 +4,7 @@ services:
     container_name: autoiot-mysql
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: "yd@123456"
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请先在 .env 中设置 MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: autoiot
       TZ: Asia/Shanghai
     command:
@@ -15,7 +15,6 @@ services:
       - "3306:3306"
     volumes:
       - mysql-data:/var/lib/mysql
-      - ./sql/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
 
   redis:
     image: redis:7-alpine

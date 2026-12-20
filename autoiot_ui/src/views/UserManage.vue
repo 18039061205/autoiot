@@ -1,20 +1,25 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
-import { Delete } from '@element-plus/icons-vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
   changeUserStatus,
+  checkUserName,
   createUser,
   deleteUser,
   fetchGrants,
   fetchUsers,
-  saveGrants,
   updateUser,
-  type ProjectGrantDTO,
   type UserQuery,
   type UserSaveDTO,
   type UserVO
 } from '@/api/user'
+import { fetchProjectOptions, type ProjectOptionVO } from '@/api/project'
+
+const PHONE_PATTERN = /^(1[3-9]\d{9}|0\d{2,3}-?\d{7,8})$/
+const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z0-9]).{7,}$/
+const currentYear = new Date().getFullYear()
+const years = Array.from({ length: currentYear - 1949 + 1 }, (_, index) => currentYear - index)
+const months = Array.from({ length: 12 }, (_, index) => String(index + 1).padStart(2, '0'))
 
 const query = reactive<UserQuery>({
   userName: '',
@@ -26,6 +31,99 @@ const query = reactive<UserQuery>({
 const rows = ref<UserVO[]>([])
 const total = ref(0)
 const loading = ref(false)
+const projectOptions = ref<ProjectOptionVO[]>([])
+
+const dialogVisible = ref(false)
+const editing = ref(false)
+const form = reactive<UserSaveDTO>({})
+const formRef = ref<FormInstance>()
+const formKey = ref(0)
+const birthYear = ref<number>()
+const birthMonth = ref<string>()
+const birthDay = ref<string>()
+const days = computed(() => {
+  if (!birthYear.value || !birthMonth.value) {
+    return []
+  }
+  const count = new Date(birthYear.value, Number(birthMonth.value), 0).getDate()
+  return Array.from({ length: count }, (_, index) => String(index + 1).padStart(2, '0'))
+})
+
+watch(days, (list) => {
+  if (birthDay.value && !list.includes(birthDay.value)) {
+    birthDay.value = undefined
+  }
+})
+
+watch([birthYear, birthMonth, birthDay], () => {
+  form.birthday = birthYear.value && birthMonth.value && birthDay.value
+    ? `${birthYear.value}-${birthMonth.value}-${birthDay.value}`
+    : undefined
+})
+
+async function validateUserName(_rule: any, value: any, callback: (error?: string | Error) => void) {
+  const name = typeof value === 'string' ? value.trim() : ''
+  if (!name) {
+    callback()
+    return
+  }
+  try {
+    const res = await checkUserName(name, editing.value ? form.id : undefined)
+    callback(res.data ? undefined : new Error('登录名已存在'))
+  } catch {
+    callback()
+  }
+}
+
+function validatePasswordOnEdit(_rule: any, value: any, callback: (error?: string | Error) => void) {
+  if (value && !PASSWORD_PATTERN.test(String(value))) {
+    callback(new Error('密码需包含字母、数字和符号，且长度大于6位'))
+    return
+  }
+  callback()
+}
+
+function validateConfirmPassword(_rule: any, value: any, callback: (error?: string | Error) => void) {
+  if (editing.value && !form.password && !value) {
+    callback()
+    return
+  }
+  if (value !== form.password) {
+    callback(new Error('两次输入的密码不一致'))
+    return
+  }
+  callback()
+}
+
+function onPasswordInput() {
+  if (form.confirmPassword) {
+    void formRef.value?.validateField('confirmPassword')
+  }
+}
+
+const rules = computed<FormRules>(() => ({
+  userName: [
+    { required: true, message: '请输入登录名', trigger: 'blur' },
+    { validator: validateUserName, trigger: 'blur' }
+  ],
+  password: editing.value
+    ? [{ validator: validatePasswordOnEdit, trigger: 'blur' }]
+    : [
+        { required: true, message: '请输入密码', trigger: 'blur' },
+        {
+          pattern: PASSWORD_PATTERN,
+          message: '密码需包含字母、数字和符号，且长度大于6位',
+          trigger: 'blur'
+        }
+      ],
+  confirmPassword: editing.value
+    ? [{ validator: validateConfirmPassword, trigger: 'blur' }]
+    : [
+        { required: true, message: '请再次输入密码', trigger: 'blur' },
+        { validator: validateConfirmPassword, trigger: 'blur' }
+      ],
+  phone: [{ pattern: PHONE_PATTERN, message: '电话格式不正确', trigger: 'blur' }]
+}))
 
 async function load() {
   loading.value = true
@@ -57,53 +155,67 @@ function onPageChange(page: number) {
   void load()
 }
 
-const dialogVisible = ref(false)
-const editing = ref(false)
-const form = reactive<UserSaveDTO>({})
-
 function openCreate() {
   editing.value = false
+  formKey.value += 1
   Object.assign(form, {
+    id: undefined,
     userName: '',
     password: '',
+    confirmPassword: '',
     nickName: '',
     phone: '',
-    birthday: '',
+    birthday: undefined,
     isAdmin: 0,
-    status: 1
+    status: 1,
+    projectIds: []
   })
+  birthYear.value = undefined
+  birthMonth.value = undefined
+  birthDay.value = undefined
   dialogVisible.value = true
+  void nextTick(() => formRef.value?.clearValidate())
 }
 
-function openEdit(row: UserVO) {
+async function openEdit(row: UserVO) {
   editing.value = true
+  formKey.value += 1
+  const grants = await fetchGrants(row.id)
+  const parts = row.birthday?.split('-') ?? []
+  birthYear.value = parts[0] ? Number(parts[0]) : undefined
+  birthMonth.value = parts[1] || undefined
+  birthDay.value = parts[2] || undefined
   Object.assign(form, {
     id: row.id,
     userName: row.userName,
     password: '',
+    confirmPassword: '',
     nickName: row.nickName ?? '',
     phone: row.phone ?? '',
     birthday: row.birthday ?? '',
     isAdmin: row.isAdmin,
-    status: row.status
+    status: row.status,
+    projectIds: grants.data.map((item) => item.projectId)
   })
   dialogVisible.value = true
+  void nextTick(() => formRef.value?.clearValidate())
 }
 
 async function saveUser() {
-  if (!form.userName?.trim()) {
-    ElMessage.warning('请输入登录名')
-    return
-  }
-  if (!editing.value && !form.password?.trim()) {
-    ElMessage.warning('请输入密码')
+  if (!formRef.value) {
     return
   }
   try {
+    await formRef.value.validate()
+  } catch {
+    return
+  }
+  try {
+    const payload = { ...form, userName: form.userName?.trim() }
     if (editing.value) {
-      await updateUser(form)
+      await updateUser(payload)
     } else {
-      await createUser({ ...form, userName: form.userName.trim() })
+      await createUser(payload)
     }
     dialogVisible.value = false
     ElMessage.success('保存成功')
@@ -115,7 +227,7 @@ async function saveUser() {
 
 async function removeUser(row: UserVO) {
   try {
-    await ElMessageBox.confirm(`确认删除用户「${row.userName}」？`, '提示', { type: 'warning' })
+    await ElMessageBox.confirm(`是否删除用户「${row.userName}」？`, '提示', { type: 'warning' })
     await deleteUser(row.id)
     ElMessage.success('删除成功')
     await load()
@@ -131,37 +243,14 @@ async function toggleStatus(row: UserVO) {
   await load()
 }
 
-const grantVisible = ref(false)
-const grantUserId = ref('')
-const grantUserName = ref('')
-const grants = ref<ProjectGrantDTO[]>([])
-
-async function openGrants(row: UserVO) {
-  grantUserId.value = row.id
-  grantUserName.value = row.userName
-  const res = await fetchGrants(row.id)
-  grants.value = res.data.length
-    ? res.data.map((item) => ({ projectId: String(item.projectId), projectRole: item.projectRole }))
-    : []
-  grantVisible.value = true
+async function loadProjects() {
+  projectOptions.value = (await fetchProjectOptions()).data
 }
 
-function addGrant() {
-  grants.value.push({ projectId: '', projectRole: 2 })
-}
-
-function removeGrant(index: number) {
-  grants.value.splice(index, 1)
-}
-
-async function saveProjectGrants() {
-  const payload = grants.value.filter((item) => item.projectId && String(item.projectId).trim())
-  await saveGrants(grantUserId.value, payload)
-  grantVisible.value = false
-  ElMessage.success('项目权限已保存')
-}
-
-onMounted(load)
+onMounted(async () => {
+  await load()
+  await loadProjects()
+})
 </script>
 
 <template>
@@ -214,7 +303,6 @@ onMounted(load)
         <el-table-column label="操作" width="280" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" size="small" @click="openEdit(row)">编辑</el-button>
-            <el-button link type="primary" size="small" @click="openGrants(row)">项目权限</el-button>
             <el-button link type="primary" size="small" @click="toggleStatus(row)">
               {{ row.status === 1 ? '停用' : '启用' }}
             </el-button>
@@ -236,45 +324,105 @@ onMounted(load)
       </div>
     </div>
 
-    <el-dialog v-model="dialogVisible" :title="editing ? '编辑用户' : '新增用户'" width="480px">
-      <el-form label-width="80px">
-        <el-form-item label="登录名">
-          <el-input v-model="form.userName" placeholder="请输入登录名" />
+    <el-dialog v-model="dialogVisible" :title="editing ? '编辑用户' : '新增用户'" width="520px">
+      <el-form
+        :key="formKey"
+        ref="formRef"
+        :model="form"
+        :rules="rules"
+        label-width="90px"
+        autocomplete="off"
+      >
+        <el-form-item label="登录名" prop="userName">
+          <el-input
+            v-model="form.userName"
+            name="autoiot-user-login-name"
+            autocomplete="off"
+            placeholder="请输入登录名"
+            clearable
+          />
         </el-form-item>
-        <el-form-item :label="editing ? '新密码' : '密码'">
+        <el-form-item :label="editing ? '新密码' : '密码'" prop="password">
           <el-input
             v-model="form.password"
+            name="autoiot-user-new-password"
             type="password"
+            autocomplete="new-password"
             show-password
             :placeholder="editing ? '不填则不修改密码' : '请输入密码'"
+            @input="onPasswordInput"
+          />
+          <div class="form-tip">需包含字母、数字和符号，长度大于6位</div>
+        </el-form-item>
+        <el-form-item :label="editing ? '确认新密码' : '确认密码'" prop="confirmPassword">
+          <el-input
+            v-model="form.confirmPassword"
+            name="autoiot-user-confirm-password"
+            type="password"
+            autocomplete="new-password"
+            show-password
+            :placeholder="editing ? '请再次输入新密码' : '请再次输入密码'"
           />
         </el-form-item>
         <el-form-item label="昵称">
-          <el-input v-model="form.nickName" placeholder="请输入昵称" />
+          <el-input v-model="form.nickName" placeholder="请输入昵称" clearable />
         </el-form-item>
-        <el-form-item label="电话">
-          <el-input v-model="form.phone" placeholder="请输入电话" />
+        <el-form-item label="电话" prop="phone">
+          <el-input v-model="form.phone" placeholder="手机号或座机号" clearable />
         </el-form-item>
         <el-form-item label="生日">
-          <el-date-picker
-            v-model="form.birthday"
-            type="date"
-            value-format="YYYY-MM-DD"
-            placeholder="选择日期"
-            style="width: 100%"
+          <div class="birthday-selects">
+            <el-select v-model="birthYear" placeholder="年" style="width: 96px">
+              <el-option v-for="year in years" :key="year" :label="`${year}年`" :value="year" />
+            </el-select>
+            <el-select v-model="birthMonth" placeholder="月" style="width: 82px">
+              <el-option v-for="month in months" :key="month" :label="`${month}月`" :value="month" />
+            </el-select>
+            <el-select
+              v-model="birthDay"
+              placeholder="日"
+              style="width: 82px"
+              :disabled="!birthYear || !birthMonth"
+            >
+              <el-option v-for="day in days" :key="day" :label="`${day}日`" :value="day" />
+            </el-select>
+          </div>
+        </el-form-item>
+        <el-form-item label="管理员">
+          <el-switch
+            v-model="form.isAdmin"
+            :active-value="1"
+            :inactive-value="0"
+            active-text="是"
+            inactive-text="否"
           />
         </el-form-item>
-        <el-form-item label="用户类型">
-          <el-select v-model="form.isAdmin" style="width: 100%">
-            <el-option label="普通用户" :value="0" />
-            <el-option label="管理员" :value="1" />
-          </el-select>
+        <el-form-item label="启用">
+          <el-switch
+            v-model="form.status"
+            :active-value="1"
+            :inactive-value="0"
+            active-text="是"
+            inactive-text="否"
+          />
         </el-form-item>
-        <el-form-item label="状态">
-          <el-select v-model="form.status" style="width: 100%">
-            <el-option label="启用" :value="1" />
-            <el-option label="停用" :value="0" />
+        <el-form-item label="分配项目">
+          <el-select
+            v-model="form.projectIds"
+            multiple
+            filterable
+            collapse-tags
+            placeholder="可多选项目"
+            style="width: 100%"
+          >
+            <el-option
+              v-for="item in projectOptions"
+              :key="item.id"
+              :label="item.projectName"
+              :value="item.id"
+            />
           </el-select>
+          <div class="form-tip">负责人关系由项目侧维护，此处分配的角色默认为只读</div>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -283,28 +431,5 @@ onMounted(load)
       </template>
     </el-dialog>
 
-    <el-dialog v-model="grantVisible" :title="`分配项目权限 - ${grantUserName}`" width="520px">
-      <el-alert
-        type="info"
-        :closable="false"
-        show-icon
-        title="项目表尚未建立，目前按项目ID授权；项目管理上线后可改为下拉选择。"
-        style="margin-bottom: 12px"
-      />
-      <div v-for="(item, index) in grants" :key="index" class="grant-row">
-        <el-input v-model="item.projectId" placeholder="项目ID" style="flex: 1" />
-        <el-select v-model="item.projectRole" style="width: 130px">
-          <el-option label="负责人" :value="0" />
-          <el-option label="编辑" :value="1" />
-          <el-option label="只读" :value="2" />
-        </el-select>
-        <el-button :icon="Delete" @click="removeGrant(index)" />
-      </div>
-      <el-button style="margin-top: 8px" @click="addGrant">添加项目</el-button>
-      <template #footer>
-        <el-button @click="grantVisible = false">取消</el-button>
-        <el-button type="primary" @click="saveProjectGrants">保存</el-button>
-      </template>
-    </el-dialog>
   </div>
 </template>

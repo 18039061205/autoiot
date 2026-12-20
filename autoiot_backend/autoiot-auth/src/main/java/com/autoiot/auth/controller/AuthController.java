@@ -25,8 +25,8 @@ public class AuthController {
     private final AuthService authService;
 
     @PostMapping("/login")
-    public Result<LoginResponse> login(@RequestBody @Valid LoginRequest request) {
-        return Result.ok(authService.login(request));
+    public Result<LoginResponse> login(@RequestBody @Valid LoginRequest request, HttpServletRequest servletRequest) {
+        return Result.ok(authService.login(request, servletRequest.getRemoteAddr()));
     }
 
     @PostMapping("/logout")

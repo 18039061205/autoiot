@@ -2,24 +2,37 @@ server:
   port: 8081
 
 spring:
+  config:
+    import:
+      - optional:file:./.env[.properties]
+      - optional:file:../.env[.properties]
+      - optional:file:../../.env[.properties]
   application:
     name: autoiot-auth
   data:
     redis:
-      host: 47.108.168.45
-      port: 6379
+      host: ${AUTOIOT_REDIS_HOST:127.0.0.1}
+      port: ${AUTOIOT_REDIS_PORT:6379}
       database: 0
-      password: "yd@123456"
+      password: ${AUTOIOT_REDIS_PASSWORD:}
   cloud:
     nacos:
       discovery:
-        server-addr: 47.108.168.45:8848
-        namespace: public
-        username: nacos
-        password: "yd@123456"
-        ip: 127.0.0.1
+        server-addr: ${AUTOIOT_NACOS_SERVER_ADDR:127.0.0.1:8848}
+        namespace: ${AUTOIOT_NACOS_NAMESPACE:public}
+        username: ${AUTOIOT_NACOS_USERNAME:}
+        password: ${AUTOIOT_NACOS_PASSWORD:}
+        ip: ${AUTOIOT_SERVICE_IP:127.0.0.1}
 
 jwt:
-  secret: autoiot-jwt-secret-key-please-change-in-production-2026
-  blacklist-prefix: "autoiot:jwt:blacklist:"
-  ttl-hours: 12
+  secret: "${AUTOIOT_JWT_SECRET:?AUTOIOT_JWT_SECRET must be set}"
+  blacklist-prefix: "${AUTOIOT_JWT_BLACKLIST_PREFIX:autoiot:jwt:blacklist:}"
+  ttl-hours: ${AUTOIOT_JWT_TTL_HOURS:12}
+
+security:
+  login-rate-limit:
+    max-failures: ${AUTOIOT_LOGIN_MAX_FAILURES:5}
+    window-minutes: ${AUTOIOT_LOGIN_WINDOW_MINUTES:15}
+
+autoiot:
+  internal-api-key: "${AUTOIOT_INTERNAL_API_KEY:?AUTOIOT_INTERNAL_API_KEY must be set}"

@@ -2,21 +2,39 @@ server:
   port: 8082
 
 spring:
+  config:
+    import:
+      - optional:file:./.env[.properties]
+      - optional:file:../.env[.properties]
+      - optional:file:../../.env[.properties]
   application:
     name: autoiot-system
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://47.108.168.45:3306/autoiot?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
-    username: root
-    password: "yd@123456"
+    url: ${AUTOIOT_MYSQL_URL:jdbc:mysql://127.0.0.1:3306/autoiot?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true}
+    username: ${AUTOIOT_MYSQL_USERNAME:root}
+    password: ${AUTOIOT_MYSQL_PASSWORD:}
   cloud:
     nacos:
       discovery:
-        server-addr: 47.108.168.45:8848
-        namespace: public
-        username: nacos
-        password: "yd@123456"
-        ip: 127.0.0.1
+        server-addr: ${AUTOIOT_NACOS_SERVER_ADDR:127.0.0.1:8848}
+        namespace: ${AUTOIOT_NACOS_NAMESPACE:public}
+        username: ${AUTOIOT_NACOS_USERNAME:}
+        password: ${AUTOIOT_NACOS_PASSWORD:}
+        ip: ${AUTOIOT_SERVICE_IP:127.0.0.1}
+  data:
+    redis:
+      host: ${AUTOIOT_REDIS_HOST:127.0.0.1}
+      port: ${AUTOIOT_REDIS_PORT:6379}
+      database: 0
+      password: ${AUTOIOT_REDIS_PASSWORD:}
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    baseline-version: 0
+    locations: classpath:db/migration
+    user: ${AUTOIOT_FLYWAY_USER:${AUTOIOT_MYSQL_USERNAME:root}}
+    password: ${AUTOIOT_FLYWAY_PASSWORD:${AUTOIOT_MYSQL_PASSWORD:}}
 
 mybatis-plus:
   configuration:
@@ -28,3 +46,15 @@ mybatis-plus:
       logic-delete-field: isDeleted
       logic-delete-value: 1
       logic-not-delete-value: 0
+
+jwt:
+  user-revoked-before-prefix: "${AUTOIOT_JWT_USER_REVOKED_PREFIX:autoiot:jwt:user-revoked-before:}"
+  user-revoked-before-ttl-hours: ${AUTOIOT_JWT_USER_REVOKED_TTL_HOURS:25}
+
+autoiot:
+  internal-api-key: "${AUTOIOT_INTERNAL_API_KEY:?AUTOIOT_INTERNAL_API_KEY must be set}"
+  bootstrap-admin:
+    enabled: ${AUTOIOT_BOOTSTRAP_ADMIN_ENABLED:false}
+    username: ${AUTOIOT_BOOTSTRAP_ADMIN_USERNAME:}
+    password: ${AUTOIOT_BOOTSTRAP_ADMIN_PASSWORD:}
+    nick-name: ${AUTOIOT_BOOTSTRAP_ADMIN_NICK_NAME:系统管理员}

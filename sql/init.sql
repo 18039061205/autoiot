@@ -1,3 +1,7 @@
+-- LEGACY: schema management has moved to Flyway migrations under
+-- autoiot_backend/autoiot-common/src/main/resources/db/migration.
+-- Do not use this file for new environments.
+
 CREATE DATABASE IF NOT EXISTS autoiot DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 USE autoiot;
 

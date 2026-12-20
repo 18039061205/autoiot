@@ -9,7 +9,8 @@ export interface UserInfo {
   token?: string
   userId: string
   userName: string
-  isAdmin: boolean
+  isAdmin?: boolean
+  admin?: boolean
 }
 
 export const login = (data: LoginPayload) =>

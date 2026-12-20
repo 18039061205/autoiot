@@ -1,0 +1,16 @@
+-- 示例脚本，请先替换密码和允许登录的主机，再由数据库管理员执行。
+-- 不要提交执行后的真实密码。
+
+CREATE USER IF NOT EXISTS 'autoiot_migrator'@'10.0.0.%'
+    IDENTIFIED BY 'CHANGE_ME_STRONG_MIGRATION_PASSWORD';
+ALTER USER 'autoiot_migrator'@'10.0.0.%'
+    IDENTIFIED BY 'CHANGE_ME_STRONG_MIGRATION_PASSWORD';
+GRANT ALL PRIVILEGES ON autoiot.* TO 'autoiot_migrator'@'10.0.0.%';
+
+CREATE USER IF NOT EXISTS 'autoiot_app'@'10.0.0.%'
+    IDENTIFIED BY 'CHANGE_ME_STRONG_APP_DB_PASSWORD';
+ALTER USER 'autoiot_app'@'10.0.0.%'
+    IDENTIFIED BY 'CHANGE_ME_STRONG_APP_DB_PASSWORD';
+GRANT SELECT, INSERT, UPDATE, DELETE ON autoiot.* TO 'autoiot_app'@'10.0.0.%';
+
+FLUSH PRIVILEGES;

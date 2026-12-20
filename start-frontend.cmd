@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-cd /d D:\projects\AutoIOT\autoiot_ui
+cd /d "%~dp0autoiot_ui"
 
 echo ============================================
 echo   AutoIOT Frontend

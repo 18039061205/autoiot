@@ -3,6 +3,7 @@ package com.autoiot.auth.service;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Date;
+import java.util.Locale;
 import java.util.UUID;
 
 import javax.crypto.SecretKey;
@@ -42,7 +43,31 @@ public class AuthService {
     @Value("${jwt.ttl-hours}")
     private long ttlHours;
 
-    public LoginResponse login(LoginRequest request) {
+    @Value("${security.login-rate-limit.max-failures:5}")
+    private long maxFailures;
+
+    @Value("${security.login-rate-limit.window-minutes:15}")
+    private long rateLimitWindowMinutes;
+
+    public LoginResponse login(LoginRequest request, String clientIp) {
+        String rateLimitKey = loginFailureKey(request.getUserName(), clientIp);
+        String failures = redisTemplate.opsForValue().get(rateLimitKey);
+        if (hasReachedLimit(failures)) {
+            throw new BusinessException(ResultCode.LOGIN_RATE_LIMITED, "登录失败次数过多，请稍后再试");
+        }
+        try {
+            LoginResponse response = authenticate(request);
+            redisTemplate.delete(rateLimitKey);
+            return response;
+        } catch (BusinessException e) {
+            if (e.getCode() == ResultCode.LOGIN_FAIL || e.getCode() == ResultCode.USER_DISABLED) {
+                recordLoginFailure(rateLimitKey);
+            }
+            throw e;
+        }
+    }
+
+    private LoginResponse authenticate(LoginRequest request) {
         Result<UserAuthDTO> result = systemUserClient.getByUserName(request.getUserName());
         if (result == null || result.getCode() != ResultCode.SUCCESS || result.getData() == null) {
             throw new BusinessException(ResultCode.LOGIN_FAIL, "用户不存在");
@@ -79,6 +104,30 @@ public class AuthService {
         response.setUserName(user.getUserName());
         response.setAdmin(admin);
         return response;
+    }
+
+    private void recordLoginFailure(String key) {
+        Long failures = redisTemplate.opsForValue().increment(key);
+        if (failures != null && failures == 1) {
+            redisTemplate.expire(key, Duration.ofMinutes(rateLimitWindowMinutes));
+        }
+    }
+
+    private boolean hasReachedLimit(String failures) {
+        if (failures == null || failures.isBlank()) {
+            return false;
+        }
+        try {
+            return Long.parseLong(failures) >= maxFailures;
+        } catch (NumberFormatException e) {
+            return true;
+        }
+    }
+
+    private String loginFailureKey(String userName, String clientIp) {
+        String name = userName == null ? "" : userName.trim().toLowerCase(Locale.ROOT);
+        String ip = clientIp == null ? "unknown" : clientIp;
+        return "autoiot:login-failure:" + name + ":" + ip;
     }
 
     public void logout(String authorization) {

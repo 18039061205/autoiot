@@ -31,6 +31,7 @@
         <lombok.version>1.18.32</lombok.version>
         <mysql.version>8.3.0</mysql.version>
         <hutool.version>5.8.32</hutool.version>
+        <flyway.version>11.20.3</flyway.version>
     </properties>
 
     <dependencyManagement>

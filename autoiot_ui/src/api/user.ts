@@ -23,16 +23,26 @@ export interface UserSaveDTO {
   id?: string
   userName?: string
   password?: string
+  confirmPassword?: string
   nickName?: string
   phone?: string
   birthday?: string
   isAdmin?: number
   status?: number
+  projectIds?: string[]
 }
 
-export interface ProjectGrantDTO {
+export interface ProjectRefVO {
   projectId: string
+  projectName: string
   projectRole: number
+}
+
+export interface UserOptionVO {
+  id: string
+  nickName: string
+  phone: string
+  label: string
 }
 
 export interface PageResult<T> {
@@ -44,6 +54,9 @@ export interface PageResult<T> {
 
 export const fetchUsers = (params: UserQuery) =>
   request.get('/system/user/page', { params }) as Promise<Result<PageResult<UserVO>>>
+
+export const checkUserName = (userName: string, id?: string) =>
+  request.get('/system/user/check-name', { params: { userName, id } }) as Promise<Result<boolean>>
 
 export const createUser = (data: UserSaveDTO) =>
   request.post('/system/user', data) as Promise<Result<void>>
@@ -57,8 +70,8 @@ export const deleteUser = (id: string) =>
 export const changeUserStatus = (id: string, status: number) =>
   request.put(`/system/user/${id}/status`, null, { params: { status } }) as Promise<Result<void>>
 
-export const fetchGrants = (id: string) =>
-  request.get(`/system/user/${id}/projects`) as Promise<Result<ProjectGrantDTO[]>>
+export const fetchUserOptions = (keyword?: string) =>
+  request.get('/system/user/options', { params: { keyword } }) as Promise<Result<UserOptionVO[]>>
 
-export const saveGrants = (id: string, projects: ProjectGrantDTO[]) =>
-  request.put(`/system/user/${id}/projects`, { projects }) as Promise<Result<void>>
+export const fetchGrants = (id: string) =>
+  request.get(`/system/user/${id}/projects`) as Promise<Result<ProjectRefVO[]>>

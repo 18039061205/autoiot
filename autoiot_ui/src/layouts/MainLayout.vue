@@ -1,19 +1,38 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 
 const store = useUserStore()
 const router = useRouter()
 
+// 进入布局时重新识别项目负责人身份，避免本地缓存的旧角色导致菜单显示错误
+onMounted(() => {
+  if (store.token) {
+    void store.refreshProjectRole()
+  }
+})
+
 const menus = computed(() => {
   const all = [
-    { path: '/home', title: '首页', adminOnly: false },
-    { path: '/project', title: '项目管理', adminOnly: false },
-    { path: '/device', title: '设备管理', adminOnly: false },
-    { path: '/user', title: '用户管理', adminOnly: true }
+    { path: '/home', title: '首页', adminOnly: false, projectAccess: false },
+    { path: '/project', title: '项目管理', adminOnly: false, projectAccess: true },
+    { path: '/device', title: '设备管理', adminOnly: true, projectAccess: false },
+    { path: '/device-type', title: '设备类型', adminOnly: true, projectAccess: false },
+    { path: '/user', title: '用户管理', adminOnly: true, projectAccess: false }
   ]
-  return all.filter((item) => !item.adminOnly || store.isAdmin)
+  return all.filter((item) => {
+    if (item.path === '/home') {
+      return store.isAdmin || !store.hasProjectAccess
+    }
+    if (item.adminOnly) {
+      return store.isAdmin
+    }
+    if (item.projectAccess) {
+      return store.isAdmin || store.hasProjectAccess
+    }
+    return true
+  })
 })
 
 const active = computed(() => router.currentRoute.value.path)

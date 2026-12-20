@@ -1,15 +1,514 @@
 <script setup lang="ts">
-import { Cpu } from '@element-plus/icons-vue'
+import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
+import { useUserStore } from '@/stores/user'
+import { fetchDictItems, type DictItemVO } from '@/api/dict'
+import {
+  bindDevice,
+  changeDeviceStatus,
+  createDevice,
+  deleteDevice,
+  fetchDeviceTypes,
+  fetchDevices,
+  fetchUnboundDevices,
+  unbindDevice,
+  updateDevice,
+  type DeviceOptionVO,
+  type DeviceQuery,
+  type DeviceSaveDTO,
+  type DeviceTypeVO,
+  type DeviceVO
+} from '@/api/device'
+import { fetchProjectOptions, type ProjectOptionVO } from '@/api/project'
+
+const userStore = useUserStore()
+const route = useRoute()
+const router = useRouter()
+const routeProjectId = computed(() => route.params.projectId as string | undefined)
+const MAC_PATTERN = /^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$/
+
+const query = reactive<DeviceQuery>({
+  projectId: localStorage.getItem('autoiot_project_id') || undefined,
+  deviceTypeId: undefined,
+  deviceStatus: undefined,
+  deviceSn: '',
+  pageNum: 1,
+  pageSize: 10
+})
+const rows = ref<DeviceVO[]>([])
+const total = ref(0)
+const loading = ref(false)
+const typeOptions = ref<DeviceTypeVO[]>([])
+const statusOptions = ref<DictItemVO[]>([])
+const projectOptions = ref<ProjectOptionVO[]>([])
+const currentProjectRole = computed(() =>
+  projectOptions.value.find((item) => item.id === query.projectId)?.projectRole
+)
+const canManageProject = computed(() =>
+  userStore.isAdmin || currentProjectRole.value === 1
+)
+
+const dialogVisible = ref(false)
+const editing = ref(false)
+const editingId = ref('')
+const form = reactive<DeviceSaveDTO & { deviceSn?: string }>({
+  deviceTypeId: '',
+  deviceMac: '',
+  deviceStatus: 1,
+  deviceProjectId: undefined,
+  projectRemark: '',
+  deviceSn: ''
+})
+const formRef = ref<FormInstance>()
+
+const rules: FormRules = {
+  deviceTypeId: [{ required: true, message: '请选择设备类型', trigger: 'change' }],
+  deviceMac: [
+    { required: true, message: '请输入MAC地址', trigger: 'blur' },
+    { pattern: MAC_PATTERN, message: 'MAC地址格式不正确', trigger: 'blur' }
+  ],
+  deviceStatus: [{ required: true, message: '请选择设备状态', trigger: 'change' }],
+  projectRemark: [{ max: 200, message: '设备项目备注最多200字', trigger: 'blur' }]
+}
+
+async function load() {
+  if (routeProjectId.value) {
+    query.projectId = routeProjectId.value
+    localStorage.setItem('autoiot_project_id', routeProjectId.value)
+  }
+  loading.value = true
+  try {
+    const [list, types, status, projects] = await Promise.all([
+      fetchDevices(query),
+      fetchDeviceTypes(),
+      fetchDictItems('device_status'),
+      fetchProjectOptions()
+    ])
+    rows.value = list.data.records
+    total.value = list.data.total
+    typeOptions.value = types.data
+    statusOptions.value = status.data
+    projectOptions.value = projects.data
+    if (!userStore.isAdmin && projectOptions.value.length > 0) {
+      const exists = projectOptions.value.some((item) => item.id === query.projectId)
+      if (!exists) {
+        query.projectId = projectOptions.value[0]?.id
+        localStorage.setItem('autoiot_project_id', query.projectId ?? '')
+      }
+    }
+  } finally {
+    loading.value = false
+  }
+}
+
+function onProjectChange(projectId: string | undefined) {
+  query.projectId = projectId
+  query.pageNum = 1
+  if (projectId) {
+    localStorage.setItem('autoiot_project_id', projectId)
+  } else {
+    localStorage.removeItem('autoiot_project_id')
+  }
+  void load()
+}
+
+function resetQuery() {
+  query.deviceTypeId = undefined
+  query.deviceStatus = undefined
+  query.deviceSn = ''
+  query.pageNum = 1
+  void load()
+}
+
+function onSizeChange(size: number) {
+  query.pageSize = size
+  query.pageNum = 1
+  void load()
+}
+
+function onPageChange(page: number) {
+  query.pageNum = page
+  void load()
+}
+
+function openCreate() {
+  editing.value = false
+  editingId.value = ''
+  Object.assign(form, {
+    deviceTypeId: '',
+    deviceMac: '',
+    deviceStatus: 1,
+    deviceProjectId: query.projectId || undefined,
+    projectRemark: '',
+    deviceSn: ''
+  })
+  dialogVisible.value = true
+  void Promise.resolve().then(() => formRef.value?.clearValidate())
+}
+
+function openEdit(row: DeviceVO) {
+  editing.value = true
+  editingId.value = row.id
+  Object.assign(form, {
+    deviceTypeId: row.deviceTypeId,
+    deviceMac: row.deviceMac,
+    deviceStatus: row.deviceStatus,
+    deviceProjectId: row.deviceProjectId,
+    projectRemark: row.projectRemark ?? '',
+    deviceSn: row.deviceSn
+  })
+  dialogVisible.value = true
+  void Promise.resolve().then(() => formRef.value?.clearValidate())
+}
+
+async function saveDevice() {
+  if (!formRef.value) {
+    return
+  }
+  try {
+    await formRef.value.validate()
+  } catch {
+    return
+  }
+  try {
+    const payload: DeviceSaveDTO = {
+      deviceTypeId: form.deviceTypeId,
+      deviceMac: form.deviceMac,
+      deviceStatus: form.deviceStatus,
+      deviceProjectId: form.deviceProjectId,
+      projectRemark: form.projectRemark
+    }
+    if (editing.value) {
+      await updateDevice(editingId.value, payload)
+    } else {
+      await createDevice(payload)
+    }
+    dialogVisible.value = false
+    ElMessage.success('保存成功')
+    await load()
+  } catch {
+    // 错误信息由请求拦截器统一提示
+  }
+}
+
+async function removeDevice(row: DeviceVO) {
+  try {
+    await ElMessageBox.confirm(`是否删除设备「${row.deviceSn}」？`, '提示', { type: 'warning' })
+    await deleteDevice(row.id)
+    ElMessage.success('删除成功')
+    await load()
+  } catch {
+    // 用户取消或请求失败
+  }
+}
+
+const statusDialogVisible = ref(false)
+const statusDevice = ref<DeviceVO>()
+const nextStatus = ref(1)
+
+function openStatus(row: DeviceVO) {
+  statusDevice.value = row
+  nextStatus.value = row.deviceStatus
+  statusDialogVisible.value = true
+}
+
+async function saveStatus() {
+  if (!statusDevice.value) {
+    return
+  }
+  try {
+    await changeDeviceStatus(statusDevice.value.id, nextStatus.value)
+    statusDialogVisible.value = false
+    ElMessage.success('设备状态已修改')
+    await load()
+  } catch {
+    // 错误信息由请求拦截器统一提示
+  }
+}
+
+const bindVisible = ref(false)
+const bindDeviceRow = ref<DeviceVO>()
+const bindProjectId = ref('')
+const unboundDevices = ref<DeviceOptionVO[]>([])
+const bindDeviceId = ref('')
+
+async function openBind(row?: DeviceVO) {
+  bindDeviceRow.value = row
+  bindDeviceId.value = row?.id ?? ''
+  bindProjectId.value = query.projectId || projectOptions.value[0]?.id || ''
+  if (!row) {
+    unboundDevices.value = (await fetchUnboundDevices()).data
+  }
+  bindVisible.value = true
+}
+
+async function saveBind() {
+  if (!bindProjectId.value) {
+    ElMessage.warning('请选择部署项目')
+    return
+  }
+  try {
+    const id = bindDeviceId.value || unboundDevices.value.find((item) => item.id === bindDeviceId.value)?.id
+    if (!id) {
+      ElMessage.warning('请选择设备')
+      return
+    }
+    await bindDevice(id, bindProjectId.value)
+    bindVisible.value = false
+    ElMessage.success('设备已绑定项目')
+    await load()
+  } catch {
+    // 错误信息由请求拦截器统一提示
+  }
+}
+
+async function unbind(row: DeviceVO) {
+  try {
+    await ElMessageBox.confirm(`是否将设备「${row.deviceSn}」解绑项目？`, '提示', { type: 'warning' })
+    await unbindDevice(row.id)
+    ElMessage.success('设备已解绑')
+    await load()
+  } catch {
+    // 用户取消或请求失败
+  }
+}
+
+function statusTagType(status: number) {
+  if (status === 1) return 'success'
+  if (status === 2) return 'warning'
+  return 'info'
+}
+
+onMounted(async () => {
+  if (routeProjectId.value) {
+    query.projectId = routeProjectId.value
+    localStorage.setItem('autoiot_project_id', routeProjectId.value)
+  }
+  await load()
+})
 </script>
 
 <template>
   <div>
-    <h2 class="page-title">设备管理</h2>
-    <div class="card placeholder">
-      <el-icon :size="48" color="#9ca3af"><Cpu /></el-icon>
-      <h3>功能开发中</h3>
-      <p>后续将支持设备列表、设备状态、按项目查看设备。</p>
-      <p>设备表 au_device 待定义，设备固定归属于一个项目。</p>
+    <h2 class="page-title">{{ routeProjectId ? '项目设备' : '设备管理' }}</h2>
+
+    <div class="card" style="padding: 16px; margin-bottom: 16px">
+      <el-form inline>
+        <el-form-item v-if="!routeProjectId" label="项目">
+          <el-select
+            :model-value="query.projectId"
+            placeholder="全部项目"
+            clearable
+            style="width: 180px"
+            @change="onProjectChange"
+          >
+            <el-option
+              v-for="item in projectOptions"
+              :key="item.id"
+              :label="item.projectName"
+              :value="item.id"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="设备类型">
+          <el-select v-model="query.deviceTypeId" placeholder="全部" clearable style="width: 150px">
+            <el-option
+              v-for="item in typeOptions"
+              :key="item.id"
+              :label="item.deviceTypeName"
+              :value="item.id"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="状态">
+          <el-select v-model="query.deviceStatus" placeholder="全部" clearable style="width: 120px">
+            <el-option
+              v-for="item in statusOptions"
+              :key="item.dictCode"
+              :label="item.dictName"
+              :value="item.dictCode"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="SN">
+          <el-input v-model="query.deviceSn" placeholder="请输入SN" clearable />
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" @click="load">查询</el-button>
+          <el-button @click="resetQuery">重置</el-button>
+        </el-form-item>
+      </el-form>
     </div>
+
+    <div class="card" style="padding: 16px">
+      <div class="toolbar">
+        <el-button v-if="routeProjectId" @click="router.push('/project')">返回项目列表</el-button>
+        <el-button v-if="userStore.isAdmin" type="primary" @click="openCreate">新增设备</el-button>
+        <el-button v-if="canManageProject" @click="openBind()">绑定设备</el-button>
+      </div>
+
+      <el-table :data="rows" v-loading="loading" size="small" style="width: 100%">
+        <el-table-column prop="deviceSn" label="设备SN" min-width="180" />
+        <el-table-column prop="deviceTypeName" label="设备类型" min-width="130" />
+        <el-table-column prop="deviceMac" label="MAC地址" min-width="160" />
+        <el-table-column label="状态" width="100">
+          <template #default="{ row }">
+            <el-tag :type="statusTagType(row.deviceStatus)" size="small">
+              {{ row.deviceStatusName }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="deviceProjectName" label="归属项目" min-width="130" />
+        <el-table-column prop="projectRemark" label="项目备注" min-width="180" show-overflow-tooltip />
+        <el-table-column prop="createdTime" label="创建时间" min-width="170" />
+        <el-table-column label="操作" width="280" fixed="right">
+          <template #default="{ row }">
+            <el-button v-if="canManageProject" link type="primary" size="small" @click="openEdit(row)">
+              {{ userStore.isAdmin ? '编辑' : '备注' }}
+            </el-button>
+            <el-button v-if="canManageProject" link type="primary" size="small" @click="openStatus(row)">状态</el-button>
+            <el-button v-if="canManageProject && row.deviceProjectId" link type="primary" size="small" @click="unbind(row)">解绑</el-button>
+            <el-button v-else-if="canManageProject" link type="primary" size="small" @click="openBind(row)">绑定</el-button>
+            <el-button v-if="userStore.isAdmin" link type="danger" size="small" @click="removeDevice(row)">删除</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <div class="pagination">
+        <el-pagination
+          v-model:current-page="query.pageNum"
+          v-model:page-size="query.pageSize"
+          :total="total"
+          :page-sizes="[10, 20, 50]"
+          layout="total, sizes, prev, pager, next"
+          @size-change="onSizeChange"
+          @current-change="onPageChange"
+        />
+      </div>
+    </div>
+
+    <el-dialog v-model="dialogVisible" :title="editing ? (userStore.isAdmin ? '编辑设备' : '设备项目备注') : '新增设备'" width="520px">
+      <el-alert
+        v-if="editing && !userStore.isAdmin"
+        type="info"
+        :closable="false"
+        show-icon
+        title="项目负责人仅可修改设备项目备注"
+        style="margin-bottom: 12px"
+      />
+      <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
+        <el-form-item label="设备SN">
+          <el-input :model-value="form.deviceSn || '保存后自动生成'" disabled />
+          <div class="form-tip">SN由系统自动生成，创建后不可修改</div>
+        </el-form-item>
+        <el-form-item label="设备类型" prop="deviceTypeId">
+          <el-select
+            v-model="form.deviceTypeId"
+            placeholder="选择设备类型"
+            style="width: 100%"
+            :disabled="!userStore.isAdmin"
+          >
+            <el-option
+              v-for="item in typeOptions"
+              :key="item.id"
+              :label="item.deviceTypeName"
+              :value="item.id"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="MAC地址" prop="deviceMac">
+          <el-input v-model="form.deviceMac" placeholder="00:1A:2B:3C:4D:5E" :disabled="editing" />
+          <div class="form-tip">MAC地址创建后不可修改</div>
+        </el-form-item>
+        <el-form-item label="设备状态" prop="deviceStatus">
+          <el-select v-model="form.deviceStatus" style="width: 100%" :disabled="!userStore.isAdmin">
+            <el-option
+              v-for="item in statusOptions"
+              :key="item.dictCode"
+              :label="item.dictName"
+              :value="item.dictCode"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="部署项目">
+          <el-select
+            v-model="form.deviceProjectId"
+            placeholder="不部署"
+            clearable
+            style="width: 100%"
+            :disabled="!userStore.isAdmin"
+          >
+            <el-option
+              v-for="item in projectOptions"
+              :key="item.id"
+              :label="item.projectName"
+              :value="item.id"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="项目备注" prop="projectRemark">
+          <el-input
+            v-model="form.projectRemark"
+            type="textarea"
+            :rows="3"
+            maxlength="200"
+            show-word-limit
+            placeholder="请输入设备项目备注，最多200字"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="saveDevice">确定</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="statusDialogVisible" title="修改设备状态" width="400px">
+      <el-select v-model="nextStatus" style="width: 100%">
+        <el-option
+          v-for="item in statusOptions"
+          :key="item.dictCode"
+          :label="item.dictName"
+          :value="item.dictCode"
+        />
+      </el-select>
+      <template #footer>
+        <el-button @click="statusDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="saveStatus">确定</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="bindVisible" title="绑定设备到项目" width="480px">
+      <el-form label-width="90px">
+        <el-form-item label="设备">
+          <el-select v-if="bindDeviceRow" v-model="bindDeviceId" disabled style="width: 100%">
+            <el-option :label="bindDeviceRow.deviceSn" :value="bindDeviceRow.id" />
+          </el-select>
+          <el-select v-else v-model="bindDeviceId" filterable placeholder="选择未分配设备" style="width: 100%">
+            <el-option
+              v-for="item in unboundDevices"
+              :key="item.id"
+              :label="`${item.deviceSn} - ${item.deviceMac}`"
+              :value="item.id"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="项目">
+          <el-select v-model="bindProjectId" placeholder="选择项目" style="width: 100%">
+            <el-option
+              v-for="item in projectOptions"
+              :key="item.id"
+              :label="item.projectName"
+              :value="item.id"
+            />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="bindVisible = false">取消</el-button>
+        <el-button type="primary" @click="saveBind">确定</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>

@@ -29,13 +29,25 @@ const routes: RouteRecordRaw[] = [
         path: 'project',
         name: 'ProjectManage',
         component: () => import('@/views/ProjectManage.vue'),
-        meta: { title: '项目管理' }
+        meta: { title: '项目管理', projectAccess: true }
       },
       {
         path: 'device',
         name: 'DeviceManage',
         component: () => import('@/views/DeviceManage.vue'),
-        meta: { title: '设备管理' }
+        meta: { title: '设备管理', adminOnly: true }
+      },
+      {
+        path: 'project-device/:projectId',
+        name: 'ProjectDeviceManage',
+        component: () => import('@/views/DeviceManage.vue'),
+        meta: { title: '项目设备', projectAccess: true }
+      },
+      {
+        path: 'device-type',
+        name: 'DeviceTypeManage',
+        component: () => import('@/views/DeviceTypeManage.vue'),
+        meta: { title: '设备类型', adminOnly: true }
       },
       {
         path: 'user',
@@ -71,6 +83,13 @@ router.beforeEach(async (to) => {
   }
   if (to.meta.adminOnly && !store.isAdmin) {
     return { path: '/403' }
+  }
+  if (to.meta.projectAccess && !store.isAdmin && !store.hasProjectAccess) {
+    return { path: '/403' }
+  }
+  // 有项目权限的普通用户直接进入项目列表，角色 2/3 仅可查看
+  if (to.path === '/home' && !store.isAdmin && store.hasProjectAccess) {
+    return { path: '/project' }
   }
   return true
 })
