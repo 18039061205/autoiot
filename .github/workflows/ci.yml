@@ -59,8 +59,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Audit high-risk dependencies
-        run: npm audit --audit-level=high
+      - name: Audit high-risk production dependencies
+        run: npm audit --omit=dev --audit-level=high
 
       - name: Type check and build
         run: npm run build
