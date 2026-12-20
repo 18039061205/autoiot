@@ -15,6 +15,7 @@ const recentUsers = ref<UserVO[]>([])
 const projects = ref<ProjectOptionVO[]>([])
 const selectedProjectId = ref(localStorage.getItem('autoiot_project_id') || '')
 const refreshing = ref(false)
+const dashboardSynced = ref(false)
 
 const onlineRate = computed(() => {
   if (!projectStats.value.deviceCount) {
@@ -58,6 +59,7 @@ async function loadDashboard() {
     return
   }
   refreshing.value = true
+  dashboardSynced.value = false
   try {
     const options = await fetchProjectOptions()
     projects.value = options.data
@@ -78,6 +80,7 @@ async function loadDashboard() {
       userCount.value = users.data
       projectStats.value = stats.data
       recentUsers.value = list.data.records
+      dashboardSynced.value = true
     }
   } catch {
     // 指标获取失败时保持上一次数据
@@ -109,7 +112,7 @@ onMounted(loadDashboard)
         <div class="hero-copy">
           <span class="hero-date">{{ todayLabel }}</span>
           <h2>{{ greeting }}，{{ store.displayName }}</h2>
-          <p>系统运行平稳。当前共有 {{ projectStats.projectCount }} 个项目，{{ projectStats.onlineCount }} 台设备保持在线。</p>
+          <p>当前共有 {{ projectStats.projectCount }} 个项目，{{ projectStats.onlineCount }} 台设备处于正常状态。</p>
           <div class="hero-actions">
             <el-button class="hero-primary" @click="router.push('/project')">
               浏览项目
@@ -125,12 +128,12 @@ onMounted(loadDashboard)
           <div class="signal-ring" :style="onlineRingStyle">
             <div class="signal-ring-core">
               <strong>{{ onlineRate }}<small>%</small></strong>
-              <span>设备在线率</span>
+              <span>设备正常率</span>
             </div>
           </div>
           <div class="signal-caption">
-            <span><i class="live-dot"></i> 环境实时可见</span>
-            <strong>Connected</strong>
+            <span><i class="live-dot"></i> 设备状态概览</span>
+            <strong>Overview</strong>
           </div>
         </div>
       </section>
@@ -149,7 +152,7 @@ onMounted(loadDashboard)
         <article class="metric-card metric-violet">
           <div class="metric-icon"><el-icon><FolderOpened /></el-icon></div>
           <div class="metric-copy">
-            <span>活跃项目</span>
+            <span>项目总数</span>
             <strong>{{ projectStats.projectCount }}</strong>
             <small>分布于不同业务场景</small>
           </div>
@@ -169,7 +172,7 @@ onMounted(loadDashboard)
         <article class="metric-card metric-green">
           <div class="metric-icon"><el-icon><Connection /></el-icon></div>
           <div class="metric-copy">
-            <span>在线设备</span>
+            <span>正常设备</span>
             <strong>{{ projectStats.onlineCount }}</strong>
             <small>{{ onlineRate }}% 设备处于正常状态</small>
           </div>
@@ -242,14 +245,15 @@ onMounted(loadDashboard)
 
           <article class="system-card">
             <div class="system-card-top">
-              <span>SYSTEM STATUS</span>
-              <i></i>
+              <span>DATA STATUS</span>
+              <i :class="{ ok: dashboardSynced }"></i>
             </div>
-            <h3>所有核心服务<br />运行正常。</h3>
+            <h3 v-if="dashboardSynced">工作台数据<br />已完成同步。</h3>
+            <h3 v-else>部分数据<br />暂未同步。</h3>
             <div class="system-rows">
-              <span>身份与权限 <i class="ok"></i></span>
-              <span>设备连接层 <i class="ok"></i></span>
-              <span>数据持久化 <i class="ok"></i></span>
+              <span>成员概览 <i :class="{ ok: dashboardSynced }"></i></span>
+              <span>项目概览 <i :class="{ ok: dashboardSynced }"></i></span>
+              <span>设备概览 <i :class="{ ok: dashboardSynced }"></i></span>
             </div>
           </article>
         </aside>

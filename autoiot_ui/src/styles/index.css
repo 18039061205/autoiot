@@ -1314,6 +1314,10 @@ button {
   width: 7px;
   height: 7px;
   border-radius: 50%;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.system-card-top i.ok {
   background: #38d568;
   box-shadow: 0 0 14px #38d568;
 }
@@ -1347,6 +1351,10 @@ button {
   width: 6px;
   height: 6px;
   border-radius: 50%;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.system-rows i.ok {
   background: #35ce64;
   box-shadow: 0 0 9px rgba(53, 206, 100, 0.8);
 }

@@ -135,7 +135,7 @@ async function submit() {
 
         <div class="login-trust">
           <el-icon><Lock /></el-icon>
-          <span>受保护的连接 · 登录状态将在本地安全保存</span>
+          <span>登录状态将保存在当前浏览器</span>
         </div>
       </div>
 

@@ -41,6 +41,9 @@ const active = computed(() => {
 })
 
 const avatarText = computed(() => (store.displayName || 'A').trim().slice(0, 1).toUpperCase())
+const brandTarget = computed(() => {
+  return store.isAdmin || !store.hasProjectAccess ? '/home' : '/project'
+})
 
 function handleSelect(index: string) {
   void router.push(index)
@@ -65,7 +68,7 @@ async function handleCommand(command: string) {
           class="brand-button"
           type="button"
           aria-label="返回工作台"
-          @click="handleSelect(store.isAdmin ? '/home' : '/project')"
+          @click="handleSelect(brandTarget)"
         >
           <AppLogo />
           <span class="brand-copy">
@@ -88,7 +91,7 @@ async function handleCommand(command: string) {
         </el-menu>
 
         <div class="nav-account">
-          <span class="system-live"><i></i>系统在线</span>
+          <span class="system-live"><i></i>当前会话</span>
           <el-dropdown trigger="click" @command="handleCommand">
             <button class="profile-trigger" type="button">
               <span class="profile-avatar">{{ avatarText }}</span>
