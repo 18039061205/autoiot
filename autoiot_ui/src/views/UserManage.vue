@@ -14,6 +14,7 @@ import {
   type UserVO
 } from '@/api/user'
 import { fetchProjectOptions, type ProjectOptionVO } from '@/api/project'
+import PageHeader from '@/components/PageHeader.vue'
 
 const PHONE_PATTERN = /^(1[3-9]\d{9}|0\d{2,3}-?\d{7,8})$/
 const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z0-9]).{7,}$/
@@ -32,6 +33,8 @@ const rows = ref<UserVO[]>([])
 const total = ref(0)
 const loading = ref(false)
 const projectOptions = ref<ProjectOptionVO[]>([])
+const adminCount = computed(() => rows.value.filter((row) => row.isAdmin === 1).length)
+const enabledCount = computed(() => rows.value.filter((row) => row.status === 1).length)
 
 const dialogVisible = ref(false)
 const editing = ref(false)
@@ -255,9 +258,28 @@ onMounted(async () => {
 
 <template>
   <div>
-    <h2 class="page-title">用户管理</h2>
+    <PageHeader
+      eyebrow="PEOPLE & ACCESS"
+      title="成员管理"
+      description="统一管理成员身份、账号状态与项目访问范围，让协作边界保持清晰。"
+    >
+      <el-button type="primary" class="pill-primary" @click="openCreate">
+        <el-icon><Plus /></el-icon>
+        新增成员
+      </el-button>
+    </PageHeader>
 
-    <div class="card" style="padding: 16px; margin-bottom: 16px">
+    <section class="summary-strip">
+      <div><span>成员总数</span><strong>{{ total }}</strong></div>
+      <div><span>当前页管理员</span><strong>{{ adminCount }}</strong></div>
+      <div><span>当前页启用</span><strong>{{ enabledCount }}</strong></div>
+      <div class="summary-note">
+        <el-icon><Lock /></el-icon>
+        账号安全策略与项目权限均在服务端校验
+      </div>
+    </section>
+
+    <div class="surface-panel query-panel">
       <el-form inline>
         <el-form-item label="登录名">
           <el-input v-model="query.userName" placeholder="请输入登录名" clearable />
@@ -269,18 +291,24 @@ onMounted(async () => {
           <el-input v-model="query.phone" placeholder="请输入电话" clearable />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" @click="load">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <el-button type="primary" class="pill-primary" @click="load">
+            <el-icon><Search /></el-icon>查询
+          </el-button>
+          <el-button class="soft-button" @click="resetQuery">重置</el-button>
         </el-form-item>
       </el-form>
     </div>
 
-    <div class="card" style="padding: 16px">
-      <div class="toolbar">
-        <el-button type="primary" @click="openCreate">新增用户</el-button>
+    <div class="surface-panel table-panel">
+      <div class="panel-heading">
+        <div>
+          <span class="panel-kicker">MEMBER DIRECTORY</span>
+          <h3>成员列表</h3>
+        </div>
+        <span class="panel-meta">共 {{ total }} 位成员</span>
       </div>
 
-      <el-table :data="rows" v-loading="loading" size="small" style="width: 100%">
+      <el-table :data="rows" v-loading="loading" class="data-table" size="large" style="width: 100%">
         <el-table-column prop="userName" label="登录名" min-width="120" />
         <el-table-column prop="nickName" label="昵称" min-width="110" />
         <el-table-column prop="phone" label="电话" min-width="120" />
@@ -324,7 +352,7 @@ onMounted(async () => {
       </div>
     </div>
 
-    <el-dialog v-model="dialogVisible" :title="editing ? '编辑用户' : '新增用户'" width="520px">
+    <el-dialog v-model="dialogVisible" class="sleek-dialog" :title="editing ? '编辑成员' : '新增成员'" width="580px">
       <el-form
         :key="formKey"
         ref="formRef"

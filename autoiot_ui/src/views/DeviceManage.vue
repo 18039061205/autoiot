@@ -21,6 +21,7 @@ import {
   type DeviceVO
 } from '@/api/device'
 import { fetchProjectOptions, type ProjectOptionVO } from '@/api/project'
+import PageHeader from '@/components/PageHeader.vue'
 
 const userStore = useUserStore()
 const route = useRoute()
@@ -291,9 +292,27 @@ onMounted(async () => {
 
 <template>
   <div>
-    <h2 class="page-title">{{ routeProjectId ? '项目设备' : '设备管理' }}</h2>
+    <PageHeader
+      :eyebrow="routeProjectId ? 'PROJECT DEVICES' : 'DEVICE FLEET'"
+      :title="routeProjectId ? '项目设备' : '设备管理'"
+      :description="routeProjectId ? '查看当前项目中的设备分布、运行状态与部署备注。' : '集中管理设备资产、接入类型与项目归属，保持设备状态实时清晰。'"
+    >
+      <el-button v-if="routeProjectId" class="soft-button" @click="router.push('/project')">
+        <el-icon><Back /></el-icon>返回项目列表
+      </el-button>
+    </PageHeader>
 
-    <div class="card" style="padding: 16px; margin-bottom: 16px">
+    <section class="summary-strip">
+      <div><span>匹配设备</span><strong>{{ total }}</strong></div>
+      <div><span>当前展示</span><strong>{{ rows.length }}</strong></div>
+      <div><span>可选类型</span><strong>{{ typeOptions.length }}</strong></div>
+      <div class="summary-note">
+        <el-icon><CircleCheck /></el-icon>
+        {{ canManageProject ? '可维护设备状态、备注与项目绑定' : '当前为只读视图' }}
+      </div>
+    </section>
+
+    <div class="surface-panel query-panel">
       <el-form inline>
         <el-form-item v-if="!routeProjectId" label="项目">
           <el-select
@@ -335,20 +354,27 @@ onMounted(async () => {
           <el-input v-model="query.deviceSn" placeholder="请输入SN" clearable />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" @click="load">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <el-button type="primary" class="pill-primary" @click="load">
+            <el-icon><Search /></el-icon>查询
+          </el-button>
+          <el-button class="soft-button" @click="resetQuery">重置</el-button>
         </el-form-item>
       </el-form>
     </div>
 
-    <div class="card" style="padding: 16px">
+    <div class="surface-panel table-panel">
       <div class="toolbar">
-        <el-button v-if="routeProjectId" @click="router.push('/project')">返回项目列表</el-button>
-        <el-button v-if="userStore.isAdmin" type="primary" @click="openCreate">新增设备</el-button>
-        <el-button v-if="canManageProject" @click="openBind()">绑定设备</el-button>
+        <el-button v-if="userStore.isAdmin" type="primary" class="pill-primary" @click="openCreate">
+          <el-icon><Plus /></el-icon>新增设备
+        </el-button>
+        <el-button v-if="canManageProject" class="soft-button" @click="openBind()">
+          <el-icon><Link /></el-icon>绑定设备
+        </el-button>
+        <span class="toolbar-spacer"></span>
+        <span class="panel-meta">已加载 {{ rows.length }} / {{ total }}</span>
       </div>
 
-      <el-table :data="rows" v-loading="loading" size="small" style="width: 100%">
+      <el-table :data="rows" v-loading="loading" class="data-table" size="large" style="width: 100%">
         <el-table-column prop="deviceSn" label="设备SN" min-width="180" />
         <el-table-column prop="deviceTypeName" label="设备类型" min-width="130" />
         <el-table-column prop="deviceMac" label="MAC地址" min-width="160" />
@@ -388,7 +414,7 @@ onMounted(async () => {
       </div>
     </div>
 
-    <el-dialog v-model="dialogVisible" :title="editing ? (userStore.isAdmin ? '编辑设备' : '设备项目备注') : '新增设备'" width="520px">
+    <el-dialog v-model="dialogVisible" class="sleek-dialog" :title="editing ? (userStore.isAdmin ? '编辑设备' : '设备项目备注') : '新增设备'" width="560px">
       <el-alert
         v-if="editing && !userStore.isAdmin"
         type="info"
@@ -464,7 +490,7 @@ onMounted(async () => {
       </template>
     </el-dialog>
 
-    <el-dialog v-model="statusDialogVisible" title="修改设备状态" width="400px">
+    <el-dialog v-model="statusDialogVisible" class="sleek-dialog" title="修改设备状态" width="420px">
       <el-select v-model="nextStatus" style="width: 100%">
         <el-option
           v-for="item in statusOptions"
@@ -479,7 +505,7 @@ onMounted(async () => {
       </template>
     </el-dialog>
 
-    <el-dialog v-model="bindVisible" title="绑定设备到项目" width="480px">
+    <el-dialog v-model="bindVisible" class="sleek-dialog" title="绑定设备到项目" width="500px">
       <el-form label-width="90px">
         <el-form-item label="设备">
           <el-select v-if="bindDeviceRow" v-model="bindDeviceId" disabled style="width: 100%">

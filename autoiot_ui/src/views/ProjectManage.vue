@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import { useUserStore } from '@/stores/user'
@@ -14,6 +14,7 @@ import {
   type ProjectVO
 } from '@/api/project'
 import { fetchUserOptions, type UserOptionVO } from '@/api/user'
+import PageHeader from '@/components/PageHeader.vue'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -29,6 +30,7 @@ const total = ref(0)
 const loading = ref(false)
 const statusOptions = ref<DictItemVO[]>([])
 const userOptions = ref<UserOptionVO[]>([])
+const manageCount = computed(() => rows.value.filter((row) => canManage(row)).length)
 
 const dialogVisible = ref(false)
 const editing = ref(false)
@@ -176,9 +178,28 @@ onMounted(load)
 
 <template>
   <div>
-    <h2 class="page-title">项目管理</h2>
+    <PageHeader
+      eyebrow="PROJECT SPACE"
+      title="项目管理"
+      description="以项目为边界组织设备、成员与运行状态，让每个场景清晰可见。"
+    >
+      <el-button v-if="userStore.isAdmin" type="primary" class="pill-primary" @click="openCreate">
+        <el-icon><Plus /></el-icon>
+        新增项目
+      </el-button>
+    </PageHeader>
 
-    <div class="card" style="padding: 16px; margin-bottom: 16px">
+    <section class="summary-strip">
+      <div><span>项目总数</span><strong>{{ total }}</strong></div>
+      <div><span>当前展示</span><strong>{{ rows.length }}</strong></div>
+      <div><span>可管理</span><strong>{{ manageCount }}</strong></div>
+      <div class="summary-note">
+        <el-icon><CircleCheck /></el-icon>
+        {{ userStore.isAdmin ? '你拥有全局项目管理权限' : '仅负责项目支持编辑，其余项目只读' }}
+      </div>
+    </section>
+
+    <div class="surface-panel query-panel">
       <el-form inline>
         <el-form-item label="项目名称">
           <el-input v-model="query.projectName" placeholder="请输入项目名称" clearable />
@@ -194,18 +215,24 @@ onMounted(load)
           </el-select>
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" @click="load">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <el-button type="primary" class="pill-primary" @click="load">
+            <el-icon><Search /></el-icon>查询
+          </el-button>
+          <el-button class="soft-button" @click="resetQuery">重置</el-button>
         </el-form-item>
       </el-form>
     </div>
 
-    <div class="card" style="padding: 16px">
-      <div class="toolbar">
-        <el-button v-if="userStore.isAdmin" type="primary" @click="openCreate">新增项目</el-button>
+    <div class="surface-panel table-panel">
+      <div class="panel-heading">
+        <div>
+          <span class="panel-kicker">PROJECT LIST</span>
+          <h3>项目列表</h3>
+        </div>
+        <span class="panel-meta">共 {{ total }} 个项目</span>
       </div>
 
-      <el-table :data="rows" v-loading="loading" size="small" style="width: 100%">
+      <el-table :data="rows" v-loading="loading" class="data-table" size="large" style="width: 100%">
         <el-table-column label="项目名称" min-width="140">
           <template #default="{ row }">
             <el-button
@@ -251,7 +278,7 @@ onMounted(load)
       </div>
     </div>
 
-    <el-dialog v-model="dialogVisible" :title="editing ? '编辑项目' : '新增项目'" width="560px">
+    <el-dialog v-model="dialogVisible" class="sleek-dialog" :title="editing ? '编辑项目' : '新增项目'" width="580px">
       <el-alert
         v-if="!userStore.isAdmin"
         type="info"
