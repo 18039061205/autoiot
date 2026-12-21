@@ -1,0 +1,126 @@
+# 设备带宽与 MQTT 接入
+
+## 模块
+
+| 模块 | 端口 | 职责 |
+|---|---:|---|
+| `autoiot-agent` | 无 | Linux 设备端普通 Java 程序，不含 Spring Boot |
+| `autoiot-openapi` | 8084 | 消费 MQTT、缓存查询、在线状态、带宽入库、告警、ACK、清理 |
+| `autoiot-project` | 8083 | 设备管理，并同步 Redis 设备缓存与布隆过滤器 |
+
+## MQTT Topic
+
+```text
+autoiot/v1/devices/{sn}/register
+autoiot/v1/devices/{sn}/bandwidth
+autoiot/v1/devices/{sn}/status
+autoiot/v1/devices/{sn}/ack
+```
+
+- Agent 使用 QoS 1 发布注册、带宽和状态消息，并订阅自己的 ACK Topic。
+- OpenAPI 使用 `$share/autoiot-openapi/` 共享订阅。
+- 当前使用统一 MQTT 用户名和密码；后续可切换设备独立凭据，Topic 和消息格式不变。
+- 时间使用 `Asia/Shanghai`，格式为 `yyyy-MM-dd HH:mm:ss.SSS`。
+
+## 消息格式
+
+注册：
+
+```json
+{
+  "schemaVersion": 1,
+  "messageId": "register:SN12345678901234:1797771600000",
+  "sn": "SN12345678901234",
+  "mac": "00:11:22:33:44:55",
+  "privateIp": "192.168.1.20"
+}
+```
+
+带宽：
+
+```json
+{
+  "schemaVersion": 1,
+  "messageId": "SN12345678901234:1797771900000",
+  "sn": "SN12345678901234",
+  "mac": "00:11:22:33:44:55",
+  "uploadSpeed": 12.345,
+  "collectTime": "2026-12-21 10:05:00.000",
+  "receiveTime": "2026-12-21 10:05:00.023"
+}
+```
+
+- `collectTime`：计划采样整点，必须落在 5 分钟整点。
+- `receiveTime`：设备实际完成采样时间。
+- `upload_time`：服务器接收时间，由服务端生成。
+- `uploadSpeed`：平均上传速度，单位 Mbps，最多 3 位小数。
+- `messageId = {sn}:{collectTimeEpochMillis}`。
+
+ACK：
+
+```json
+{
+  "messageId": "SN12345678901234:1797771900000",
+  "success": true,
+  "code": "OK",
+  "message": "success",
+  "serverTime": "2026-12-21 10:05:01.120"
+}
+```
+
+## Agent
+
+- 普通 Java 17，不使用 Spring Boot。
+- 配置通过只读卷挂载到 `/etc/autoiot/agent.properties`。
+- JVM：`-Xms32m -Xmx64m -XX:MaxMetaspaceSize=64m`。
+- 容器建议内存上限 192 MiB。
+- SQLite 队列：`/var/lib/autoiot-agent/queue.db`。
+- 每设备最多 576 条、最多 2 天；满时删除最旧数据。
+- 启动时立即建立计数器基线，第一次整点按实际时间差计算平均速度。
+- 计数器回退、网卡变化或读取失败时仍记录该整点，速度为 0，并重建下一轮基线。
+- 积压 1～20 条每 3 分钟发送一条；21～100 条每 2 分钟；101 条以上每分钟。
+- QoS 1 + 应用 ACK；只有收到应用 ACK 才删除本地消息。
+- 首次 MQTT 连接失败时每 5 秒重试，不影响本地准点采集；连接恢复或重连后发送注册消息。
+- Last Will 发送离线消息；发送失败后的重试继续服从积压发送间隔。
+
+## 缓存与在线状态
+
+- 正常设备缓存 TTL：3600～4200 秒随机值。
+- 空值缓存 TTL：5 分钟。
+- 布隆过滤器：预期 100 万设备，误判率 1%。
+- 项目启动时向现有布隆过滤器批量追加当前设备 SN，不删除原过滤器，避免 OpenAPI 并发查询时出现临时误判。
+- Redis 设备 Key：`autoiot:device:sn:{sn}`。
+- `device_status` 是生命周期状态，`online_status` 是在线状态。
+- 弃用设备仍允许上线和上报。
+- 15 分钟无注册、带宽或状态消息自动离线。
+- 设备存在带宽历史时禁止删除，只能修改为弃用状态。
+
+## 幂等
+
+- Redis 分布式锁：`autoiot:bandwidth:lock:{messageId}`。
+- 数据库唯一索引：`(device_id, collect_time)`。
+- 重复消息返回成功 ACK，不重复入库。
+
+## 告警
+
+字典类型：`device_warning_type`。
+
+```text
+1 未知设备
+2 SN/MAC不一致
+```
+
+- 告警表：`au_device_warning`。
+- Redis 去重 Key：`autoiot:device:warning:dedup:{type}:{sn}`，TTL 24 小时且不刷新。
+- Redis 最新告警 Key：`autoiot:device:warning:latest:{type}:{sn}`，TTL 24 小时。
+- 滚动 24 小时内同一告警只插入数据库一次。
+- 写库前同时查询数据库最近 24 小时记录，防止 Redis 重启后重复。
+- 未知设备不 ACK。
+- SN/MAC 不一致仍上线、写带宽、记录告警并 ACK。
+
+## 数据保留
+
+- 每天 `Asia/Shanghai 02:30` 清理超过 30 天的带宽数据。
+- 每批删除 1,000 条，循环到没有过期数据。
+- 使用 Redis 分布式锁防止多实例重复清理。
+- 告警页面暂不实现。

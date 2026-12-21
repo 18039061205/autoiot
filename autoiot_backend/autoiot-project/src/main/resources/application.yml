@@ -22,6 +22,12 @@ spring:
         username: ${AUTOIOT_NACOS_USERNAME:}
         password: ${AUTOIOT_NACOS_PASSWORD:}
         ip: ${AUTOIOT_SERVICE_IP:127.0.0.1}
+  data:
+    redis:
+      host: ${AUTOIOT_REDIS_HOST:127.0.0.1}
+      port: ${AUTOIOT_REDIS_PORT:6379}
+      database: ${AUTOIOT_REDIS_DATABASE:0}
+      password: ${AUTOIOT_REDIS_PASSWORD:}
   flyway:
     enabled: true
     baseline-on-migrate: true

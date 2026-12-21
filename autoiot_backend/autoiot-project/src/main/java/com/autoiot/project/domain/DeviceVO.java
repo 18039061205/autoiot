@@ -28,6 +28,12 @@ public class DeviceVO {
 
     private String deviceProjectName;
     private String projectRemark;
+    private Integer onlineStatus;
+    private String privateIp;
+    private String publicIp;
+
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime lastOnlineTime;
 
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime createdTime;

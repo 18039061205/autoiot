@@ -20,6 +20,8 @@ AutoIOT 是一个前后端分离的物联网项目、设备与用户管理后台
 | `autoiot-auth` | 8081 | 登录、退出、当前用户信息、JWT 签发 |
 | `autoiot-system` | 8082 | 用户、字典、内部用户查询 |
 | `autoiot-project` | 8083 | 项目、设备、设备类型、统计 |
+| `autoiot-openapi` | 8084 | MQTT 消费、带宽入库、在线状态、告警、清理 |
+| `autoiot-agent` | 无 | Linux 设备端普通 Java MQTT 采集程序 |
 | Vite 开发服务器 | 5173 | 前端开发，代理三个后端路由到 8080 |
 
 ## 2. 目录职责
@@ -32,6 +34,8 @@ AutoIOT 是一个前后端分离的物联网项目、设备与用户管理后台
 | `autoiot_backend/autoiot-auth` | 登录、退出、JWT、Redis 令牌黑名单 |
 | `autoiot_backend/autoiot-system` | 用户、字典、系统内部接口 |
 | `autoiot_backend/autoiot-project` | 项目、设备类型、设备及统计 |
+| `autoiot_backend/autoiot-openapi` | MQTT 消费与设备接入数据写入 |
+| `autoiot_backend/autoiot-agent` | 普通 Java 17、Paho、SQLite 的设备端程序 |
 | `autoiot_ui` | Vue 管理端 |
 | `sql` | 基础表、项目/设备模块表和增量迁移 |
 | `docs/project-device-api.md` | 项目/设备接口、权限与业务规则说明 |
@@ -67,7 +71,7 @@ mvn -DskipTests package
 
 部分 Windows 环境未把 `mvn` 加入 `PATH`，项目又没有 wrapper。此时使用 IntelliJ IDEA 自带 Maven 或 IDE 的 Maven 面板，不要为此随意提交 `.mvn`/wrapper 文件。
 
-当前自动化测试覆盖 `autoiot-auth`、`autoiot-system` 和 `autoiot-project` 的关键服务规则。修改项目/设备权限、分页或空值更新逻辑时，必须继续补充针对性测试。
+当前自动化测试覆盖 `autoiot-auth`、`autoiot-system`、`autoiot-project`、`autoiot-openapi` 和 `autoiot-agent`。修改设备缓存、MQTT、队列或权限逻辑时必须继续补充测试。
 
 ### 基础设施
 
@@ -92,7 +96,7 @@ docker compose --env-file .env -f docker-compose.server.yml up -d
 - Service 承担业务校验、权限判断、事务和 DTO/VO 转换。
 - Mapper 当前均为继承 `BaseMapper` 的接口；需要自定义 SQL 时优先增加明确的 Mapper 方法。
 - 请求 DTO 使用 `*DTO`，响应对象使用 `*VO`，数据库对象使用 `Au*` 实体并通过 `@TableName` 映射。
-- 新增实体必须继承 `BaseEntity`，复用雪花 ID、审计字段、逻辑删除和乐观锁。
+- 新增业务实体默认继承 `BaseEntity`，复用审计字段、逻辑删除和乐观锁；设备带宽、设备告警和 MQTT 死信表按保留策略不继承，使用显式雪花 ID 和业务时间字段。
 - Java 使用 4 空格缩进，保持现有导入顺序和 UTF-8。
 
 ### 4.2 响应与异常
@@ -133,6 +137,9 @@ docker compose --env-file .env -f docker-compose.server.yml up -d
 - 设备 SN 由后端生成，MAC 统一转大写；SN、MAC 创建后不可修改，且全局唯一。
 - 设备类型改名时同步设备表中的冗余名称；类型正在使用时禁止删除。
 - 设备未部署时，`device_project_id`、`device_project_name` 和 `project_remark` 应保持一致的空值状态。
+- 设备存在带宽历史时禁止删除，只能将 `device_status` 修改为弃用。
+- 设备缓存与布隆过滤器由 project 模块维护；OpenAPI 使用相同 Redis Key 查询。
+- 带宽、告警和 MQTT 协议细节见 `docs/device-bandwidth-mqtt.md`。
 - 用户密码使用 BCrypt 保存；新密码要求同时包含字母、数字和符号，长度为 7 到 72 个字节。
 - 编辑用户不传密码时不得覆盖原密码；负责人关系由项目侧维护，用户表单分配的其他项目默认写为只读。
 
@@ -158,7 +165,7 @@ docker compose --env-file .env -f docker-compose.server.yml up -d
 
 - 网关路由：`/auth/**`、`/system/**`、`/project/**`。
 - 项目与设备接口的主要业务说明维护在 `docs/project-device-api.md`。
-- 字典类型固定为 `project_status`、`device_status`、`project_role`。
+- 字典类型固定为 `project_status`、`device_status`、`project_role`、`device_warning_type`。
 - 项目状态：`0` 未启动、`1` 运行中、`2` 暂停、`3` 终止、`4` 结束。
 - 设备状态：`0` 弃用、`1` 正常、`2` 维修。
 - 修改请求/响应字段时，同步更新后端 DTO/VO、前端 `src/api` 类型、页面使用点、接口文档和数据库字段。
@@ -181,7 +188,7 @@ docker compose --env-file .env -f docker-compose.server.yml up -d
 
 - 配置通过环境变量注入。不得把密码、JWT secret、内部 API key、生产 IP、令牌或数据库 dump 提交到仓库。
 - `.env.server.example` 和 `.env.app.example` 只能包含占位值；真实 `.env` 保持忽略。
-- 四个 Spring Boot 模块都会自动尝试从当前目录、父目录或祖父目录导入 `.env[.properties]`。在仓库根目录、`autoiot_backend` 或各模块目录启动均可；若从仓库外启动，仍应显式注入环境变量。
+- 五个 Spring Boot 模块都会自动尝试从当前目录、父目录或祖父目录导入 `.env[.properties]`。在仓库根目录、`autoiot_backend` 或各模块目录启动均可；若从仓库外启动，仍应显式注入环境变量。
 - 测试、构建和 mock 不应连接生产/共享 MySQL、Redis 或 Nacos；确实需要联调时先确认环境，并在结束后清理测试数据。
 - 业务服务当前暴露 8081、8082、8083；生产环境应只暴露网关，中间件和内部服务通过网络/防火墙隔离。
 - `/system/internal/**` 使用 `X-Internal-Api-Key` 保护，并由网关显式拒绝公开访问；登录服务通过 Feign 拦截器注入 key。
@@ -212,6 +219,6 @@ docker compose --env-file .env -f docker-compose.server.yml up -d
 
 当前已知基线（2026-12-13）：
 
-- `mvn -o test` 通过：6 个 Maven 模块成功，共 46 个测试；其中 auth 2 个、system 39 个、project 5 个。
+- `mvn -o test` 通过：8 个 Maven 模块成功，共 63 个测试；其中 common 1 个、auth 2 个、system 39 个、project 7 个、openapi 6 个、agent 8 个。
 - `npm run build` 通过，同时存在非阻断的主 chunk 大小警告。
 - Flyway 已在现有 MySQL 8.4 数据库执行到 V3，完整性预检、5 个外键、8 个检查约束、活跃用户名唯一索引和 `project_role` 默认值均已验证。
