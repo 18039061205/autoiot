@@ -28,4 +28,5 @@ public interface ResultCode {
     int DEVICE_MAC_EXISTS = 3004;
     int DEVICE_IMMUTABLE_FIELD = 3005;
     int DEVICE_OUT_OF_SCOPE = 3006;
+    int DEVICE_HAS_BANDWIDTH = 3007;
 }

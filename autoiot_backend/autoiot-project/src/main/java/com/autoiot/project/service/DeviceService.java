@@ -8,6 +8,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.autoiot.cache.DeviceCacheStore;
 import com.autoiot.common.BusinessException;
 import com.autoiot.common.PageBounds;
 import com.autoiot.common.ResultCode;
@@ -22,6 +23,7 @@ import com.autoiot.project.entity.AuDevice;
 import com.autoiot.project.entity.AuDeviceType;
 import com.autoiot.project.entity.AuProject;
 import com.autoiot.project.mapper.AuDeviceMapper;
+import com.autoiot.project.mapper.AuDeviceBandwidthMapper;
 import com.autoiot.project.mapper.AuDeviceTypeMapper;
 import com.autoiot.project.mapper.AuProjectMapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -40,9 +42,12 @@ public class DeviceService {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final AuDeviceMapper deviceMapper;
+    private final AuDeviceBandwidthMapper bandwidthMapper;
     private final AuDeviceTypeMapper deviceTypeMapper;
     private final AuProjectMapper projectMapper;
     private final ProjectSupport support;
+    private final DeviceCacheStore cacheStore;
+    private final DeviceCacheSupport cacheSupport;
 
     public IPage<DeviceVO> page(DeviceQueryDTO query) {
         int pageNum = PageBounds.pageNum(query.getPageNum());
@@ -100,6 +105,8 @@ public class DeviceService {
             device.setDeviceProjectName(project.getProjectName());
         }
         device.setProjectRemark(validateRemark(dto.getProjectRemark()));
+        device.setOnlineStatus(0);
+        cacheStore.addToBloom(device.getDeviceSn());
         try {
             deviceMapper.insert(device);
         } catch (DuplicateKeyException e) {
@@ -108,6 +115,7 @@ public class DeviceService {
             }
             throw new BusinessException(ResultCode.DEVICE_SN_GENERATE_FAILED, "设备SN生成冲突，请重试");
         }
+        cacheSupport.cache(device);
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -122,6 +130,7 @@ public class DeviceService {
             deviceMapper.update(new AuDevice(), new LambdaUpdateWrapper<AuDevice>()
                     .eq(AuDevice::getId, id)
                     .set(AuDevice::getProjectRemark, validateRemark(dto.getProjectRemark())));
+            cacheSupport.cache(findDevice(id));
             return;
         }
 
@@ -148,13 +157,18 @@ public class DeviceService {
         } else {
             deviceMapper.updateById(device);
         }
+        cacheSupport.cache(findDevice(id));
     }
 
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
         support.requireAdmin();
-        findDevice(id);
+        AuDevice device = findDevice(id);
+        if (bandwidthMapper.countByDeviceId(id) > 0) {
+            throw new BusinessException(ResultCode.DEVICE_HAS_BANDWIDTH, "设备存在历史带宽记录，只能修改为弃用状态");
+        }
         deviceMapper.deleteById(id);
+        cacheStore.removeDevice(device.getDeviceSn());
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -166,6 +180,7 @@ public class DeviceService {
         update.setId(id);
         update.setDeviceStatus(dto.getDeviceStatus());
         deviceMapper.updateById(update);
+        cacheSupport.cache(findDevice(id));
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -188,6 +203,7 @@ public class DeviceService {
         update.setDeviceProjectId(project.getId());
         update.setDeviceProjectName(project.getProjectName());
         deviceMapper.updateById(update);
+        cacheSupport.cache(findDevice(id));
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -200,6 +216,7 @@ public class DeviceService {
                 .set(AuDevice::getDeviceProjectId, null)
                 .set(AuDevice::getDeviceProjectName, null)
                 .set(AuDevice::getProjectRemark, null));
+        cacheSupport.cache(findDevice(id));
     }
 
     public List<DeviceOptionVO> unboundOptions() {
@@ -308,6 +325,10 @@ public class DeviceService {
         vo.setDeviceProjectId(device.getDeviceProjectId());
         vo.setDeviceProjectName(device.getDeviceProjectName());
         vo.setProjectRemark(device.getProjectRemark());
+        vo.setOnlineStatus(device.getOnlineStatus());
+        vo.setPrivateIp(device.getPrivateIp());
+        vo.setPublicIp(device.getPublicIp());
+        vo.setLastOnlineTime(device.getLastOnlineTime());
         vo.setCreatedTime(device.getCreatedTime());
         return vo;
     }

@@ -11,6 +11,10 @@ export interface DeviceVO {
   deviceProjectId?: string
   deviceProjectName?: string
   projectRemark?: string
+  onlineStatus?: number
+  privateIp?: string
+  publicIp?: string
+  lastOnlineTime?: string
   createdTime: string
 }
 

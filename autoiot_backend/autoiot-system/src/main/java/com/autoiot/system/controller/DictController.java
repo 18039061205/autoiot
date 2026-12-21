@@ -26,7 +26,8 @@ public class DictController {
     public Result<List<DictItemVO>> items(@RequestParam String dictType) {
         if (!"project_status".equals(dictType)
                 && !"device_status".equals(dictType)
-                && !"project_role".equals(dictType)) {
+                && !"project_role".equals(dictType)
+                && !"device_warning_type".equals(dictType)) {
             throw new BusinessException(ResultCode.DICT_NOT_FOUND, "字典类型不存在");
         }
         return Result.ok(dictService.items(dictType));

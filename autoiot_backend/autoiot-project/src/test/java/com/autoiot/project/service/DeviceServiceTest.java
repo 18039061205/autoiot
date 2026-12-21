@@ -3,6 +3,7 @@ package com.autoiot.project.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -15,10 +16,12 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.autoiot.common.BusinessException;
 import com.autoiot.common.ResultCode;
+import com.autoiot.cache.DeviceCacheStore;
 import com.autoiot.project.domain.DeviceSaveDTO;
 import com.autoiot.project.entity.AuDevice;
 import com.autoiot.project.entity.AuDeviceType;
 import com.autoiot.project.mapper.AuDeviceMapper;
+import com.autoiot.project.mapper.AuDeviceBandwidthMapper;
 import com.autoiot.project.mapper.AuDeviceTypeMapper;
 import com.autoiot.project.mapper.AuProjectMapper;
 
@@ -28,11 +31,17 @@ class DeviceServiceTest {
     @Mock
     private AuDeviceMapper deviceMapper;
     @Mock
+    private AuDeviceBandwidthMapper bandwidthMapper;
+    @Mock
     private AuDeviceTypeMapper deviceTypeMapper;
     @Mock
     private AuProjectMapper projectMapper;
     @Mock
     private ProjectSupport support;
+    @Mock
+    private DeviceCacheStore cacheStore;
+    @Mock
+    private DeviceCacheSupport cacheSupport;
 
     @InjectMocks
     private DeviceService deviceService;
@@ -65,5 +74,37 @@ class DeviceServiceTest {
         ArgumentCaptor<AuDevice> captor = ArgumentCaptor.forClass(AuDevice.class);
         verify(deviceMapper).insert(captor.capture());
         assertEquals("AA:BB:CC:DD:EE:FF", captor.getValue().getDeviceMac());
+        verify(cacheStore).addToBloom(captor.getValue().getDeviceSn());
+        verify(cacheSupport).cache(captor.getValue());
+    }
+
+    @Test
+    void deleteShouldRejectDeviceWithBandwidthHistory() {
+        AuDevice device = new AuDevice();
+        device.setId(5L);
+        device.setDeviceSn("SN_TEST");
+        when(deviceMapper.selectById(5L)).thenReturn(device);
+        when(bandwidthMapper.countByDeviceId(5L)).thenReturn(1L);
+
+        BusinessException exception = assertThrows(BusinessException.class,
+                () -> deviceService.delete(5L));
+
+        assertEquals(ResultCode.DEVICE_HAS_BANDWIDTH, exception.getCode());
+        verify(deviceMapper, never()).deleteById(5L);
+        verify(cacheStore, never()).removeDevice("SN_TEST");
+    }
+
+    @Test
+    void deleteShouldRemoveCacheWhenNoBandwidthHistory() {
+        AuDevice device = new AuDevice();
+        device.setId(5L);
+        device.setDeviceSn("SN_TEST");
+        when(deviceMapper.selectById(5L)).thenReturn(device);
+        when(bandwidthMapper.countByDeviceId(5L)).thenReturn(0L);
+
+        deviceService.delete(5L);
+
+        verify(deviceMapper).deleteById(5L);
+        verify(cacheStore).removeDevice("SN_TEST");
     }
 }
