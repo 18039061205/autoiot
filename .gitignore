@@ -31,3 +31,7 @@ vite.config.d.ts
 Thumbs.db
 target/
 .mvn/wrapper/maven-wrapper.jar
+
+# Local device agent credentials and generated configuration
+autoiot_backend/autoiot-agent/**/agent.properties
+autoiot_backend/autoiot-agent/**/agent.local.properties

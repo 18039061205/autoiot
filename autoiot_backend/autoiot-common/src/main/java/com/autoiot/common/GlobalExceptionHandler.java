@@ -77,7 +77,7 @@ public class GlobalExceptionHandler {
                     ResultCode.DEVICE_TYPE_NOT_FOUND -> HttpStatus.NOT_FOUND;
             case ResultCode.USER_EXISTS, ResultCode.PROJECT_NAME_LOCKED, ResultCode.PROJECT_HAS_REFERENCES,
                     ResultCode.CONFLICT, ResultCode.DEVICE_TYPE_IN_USE,
-                    ResultCode.DEVICE_MAC_EXISTS -> HttpStatus.CONFLICT;
+                    ResultCode.DEVICE_MAC_EXISTS, ResultCode.DEVICE_HAS_BANDWIDTH -> HttpStatus.CONFLICT;
             case ResultCode.PARAM_ERROR, ResultCode.DEVICE_IMMUTABLE_FIELD -> HttpStatus.BAD_REQUEST;
             case ResultCode.TOO_MANY_REQUESTS -> HttpStatus.TOO_MANY_REQUESTS;
             case ResultCode.DEVICE_SN_GENERATE_FAILED, ResultCode.FAIL -> HttpStatus.INTERNAL_SERVER_ERROR;
