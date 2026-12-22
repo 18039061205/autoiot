@@ -14,14 +14,6 @@ spring:
     url: ${AUTOIOT_MYSQL_URL:jdbc:mysql://127.0.0.1:3306/autoiot?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true}
     username: ${AUTOIOT_MYSQL_USERNAME:root}
     password: ${AUTOIOT_MYSQL_PASSWORD:}
-  cloud:
-    nacos:
-      discovery:
-        server-addr: ${AUTOIOT_NACOS_SERVER_ADDR:127.0.0.1:8848}
-        namespace: ${AUTOIOT_NACOS_NAMESPACE:public}
-        username: ${AUTOIOT_NACOS_USERNAME:}
-        password: ${AUTOIOT_NACOS_PASSWORD:}
-        ip: ${AUTOIOT_SERVICE_IP:127.0.0.1}
   data:
     redis:
       host: ${AUTOIOT_REDIS_HOST:127.0.0.1}

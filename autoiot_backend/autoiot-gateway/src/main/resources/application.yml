@@ -16,28 +16,18 @@ spring:
       database: 0
       password: ${AUTOIOT_REDIS_PASSWORD:}
   cloud:
-    nacos:
-      discovery:
-        server-addr: ${AUTOIOT_NACOS_SERVER_ADDR:127.0.0.1:8848}
-        namespace: ${AUTOIOT_NACOS_NAMESPACE:public}
-        username: ${AUTOIOT_NACOS_USERNAME:}
-        password: ${AUTOIOT_NACOS_PASSWORD:}
-        ip: ${AUTOIOT_SERVICE_IP:127.0.0.1}
     gateway:
-      discovery:
-        locator:
-          enabled: false
       routes:
         - id: autoiot-auth
-          uri: lb://autoiot-auth
+          uri: ${AUTOIOT_AUTH_SERVICE_URL:http://127.0.0.1:8081}
           predicates:
             - Path=/auth/**
         - id: autoiot-system
-          uri: lb://autoiot-system
+          uri: ${AUTOIOT_SYSTEM_SERVICE_URL:http://127.0.0.1:8082}
           predicates:
             - Path=/system/**
         - id: autoiot-project
-          uri: lb://autoiot-project
+          uri: ${AUTOIOT_PROJECT_SERVICE_URL:http://127.0.0.1:8083}
           predicates:
             - Path=/project/**
 
