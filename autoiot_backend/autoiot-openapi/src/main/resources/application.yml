@@ -20,14 +20,6 @@ spring:
       port: ${AUTOIOT_REDIS_PORT:6379}
       database: ${AUTOIOT_REDIS_DATABASE:0}
       password: ${AUTOIOT_REDIS_PASSWORD:}
-  cloud:
-    nacos:
-      discovery:
-        server-addr: ${AUTOIOT_NACOS_SERVER_ADDR:127.0.0.1:8848}
-        namespace: ${AUTOIOT_NACOS_NAMESPACE:public}
-        username: ${AUTOIOT_NACOS_USERNAME:}
-        password: ${AUTOIOT_NACOS_PASSWORD:}
-        ip: ${AUTOIOT_SERVICE_IP:127.0.0.1}
   flyway:
     enabled: true
     baseline-on-migrate: true

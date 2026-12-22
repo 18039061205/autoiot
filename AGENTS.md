@@ -8,7 +8,7 @@ AutoIOT 是一个前后端分离的物联网项目、设备与用户管理后台
 
 - 前端：Vue 3、TypeScript、Vite、Element Plus、Pinia、Vue Router。
 - 后端：Java 17、Spring Boot 3.2.5、Spring Cloud 2023.0.1、MyBatis-Plus、MySQL。
-- 基础设施：MySQL、Redis、Nacos；网关通过 Nacos 发现服务。
+- 基础设施：MySQL、Redis；网关通过显式服务 URL 路由到各业务服务，不使用服务注册中心。
 - 鉴权：JWT；网关验签并注入用户请求头；退出登录通过 Redis 黑名单实现。
 - UI 与业务提示以简体中文为主。
 
@@ -79,7 +79,7 @@ mvn -DskipTests package
 docker compose -f docker-compose.yml up -d
 ```
 
-`docker-compose.yml` 只启动 MySQL、Redis、Nacos，不启动前后端。服务器编排使用显式 env 文件：
+`docker-compose.yml` 只启动 MySQL、Redis，不启动前后端。服务器编排使用显式 env 文件：
 
 ```powershell
 docker compose --env-file .env -f docker-compose.server.yml up -d
@@ -189,7 +189,8 @@ docker compose --env-file .env -f docker-compose.server.yml up -d
 - 配置通过环境变量注入。不得把密码、JWT secret、内部 API key、生产 IP、令牌或数据库 dump 提交到仓库。
 - `.env.server.example` 和 `.env.app.example` 只能包含占位值；真实 `.env` 保持忽略。
 - 五个 Spring Boot 模块都会自动尝试从当前目录、父目录或祖父目录导入 `.env[.properties]`。在仓库根目录、`autoiot_backend` 或各模块目录启动均可；若从仓库外启动，仍应显式注入环境变量。
-- 测试、构建和 mock 不应连接生产/共享 MySQL、Redis 或 Nacos；确实需要联调时先确认环境，并在结束后清理测试数据。
+- 网关通过 `AUTOIOT_AUTH_SERVICE_URL`、`AUTOIOT_SYSTEM_SERVICE_URL`、`AUTOIOT_PROJECT_SERVICE_URL` 配置下游地址；登录服务通过 `AUTOIOT_SYSTEM_SERVICE_URL` 调用系统服务。分布式部署时必须配置为下游进程实际可访问的完整 `http://host:port` 地址。
+- 测试、构建和 mock 不应连接生产/共享 MySQL 或 Redis；确实需要联调时先确认环境，并在结束后清理测试数据。
 - 业务服务当前暴露 8081、8082、8083；生产环境应只暴露网关，中间件和内部服务通过网络/防火墙隔离。
 - `/system/internal/**` 使用 `X-Internal-Api-Key` 保护，并由网关显式拒绝公开访问；登录服务通过 Feign 拦截器注入 key。
 - `system` 和 `project` 的全部业务路由都要求网关或可信服务注入 `X-Internal-Api-Key`。不得信任客户端身份头。

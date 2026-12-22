@@ -7,7 +7,11 @@ import org.springframework.web.bind.annotation.PathVariable;
 import com.autoiot.common.Result;
 import com.autoiot.common.UserAuthDTO;
 
-@FeignClient(name = "autoiot-system", path = "/system/internal")
+@FeignClient(
+        name = "autoiot-system",
+        url = "${AUTOIOT_SYSTEM_SERVICE_URL:http://127.0.0.1:8082}",
+        path = "/system/internal"
+)
 public interface SystemUserClient {
 
     @GetMapping("/user/{userName}")
