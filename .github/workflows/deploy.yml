@@ -71,6 +71,10 @@ jobs:
           umask 077
           mkdir -p ~/.ssh
           printf '%s\n' "$DEPLOY_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          if ! ssh-keygen -y -P '' -f ~/.ssh/deploy_key > /dev/null 2>&1; then
+            echo 'DEPLOY_SSH_KEY is not a valid unencrypted OpenSSH private key after newline normalization' >&2
+            exit 1
+          fi
           printf '%s\n' "$KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
           args=(-i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15)
           dest="$DEPLOY_USER@$DEPLOY_HOST"
