@@ -33,14 +33,14 @@ jobs:
           npm audit --omit=dev --audit-level=high
           npm run build
         working-directory: autoiot_ui
+      - name: Validate deployment compose
+        run: docker compose --env-file .env.server.example -f deploy/compose.yaml config --quiet
       - name: Package server release
         run: |
           mkdir bundle
           cp deploy/{compose.yaml,default.conf} bundle/
           cp -r autoiot_ui/dist bundle/
-          for svc in gateway auth system project openapi; do
-            cp "autoiot_backend/autoiot-$svc/target/autoiot-$svc-"*-SNAPSHOT.jar "bundle/$svc.jar"
-          done
+          cp autoiot_backend/autoiot-server/target/autoiot-server-*-SNAPSHOT.jar bundle/server.jar
           git rev-parse HEAD > bundle/REVISION
           tar czf release.tar.gz -C bundle .
       - uses: actions/upload-artifact@v4

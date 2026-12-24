@@ -1,0 +1,71 @@
+server:
+  port: ${AUTOIOT_SERVER_PORT:8080}
+
+spring:
+  config:
+    import:
+      - optional:file:./.env[.properties]
+      - optional:file:../.env[.properties]
+      - optional:file:../../.env[.properties]
+  application:
+    name: autoiot-server
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: ${AUTOIOT_MYSQL_URL:jdbc:mysql://127.0.0.1:3306/autoiot?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true}
+    username: ${AUTOIOT_MYSQL_USERNAME:root}
+    password: ${AUTOIOT_MYSQL_PASSWORD:}
+  data:
+    redis:
+      host: ${AUTOIOT_REDIS_HOST:127.0.0.1}
+      port: ${AUTOIOT_REDIS_PORT:6379}
+      database: ${AUTOIOT_REDIS_DATABASE:0}
+      password: ${AUTOIOT_REDIS_PASSWORD:}
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    baseline-version: 0
+    locations: classpath:db/migration
+    user: ${AUTOIOT_FLYWAY_USER:${AUTOIOT_MYSQL_USERNAME:root}}
+    password: ${AUTOIOT_FLYWAY_PASSWORD:${AUTOIOT_MYSQL_PASSWORD:}}
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    worker-id: 2
+    datacenter-id: 1
+    db-config:
+      logic-delete-field: isDeleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+jwt:
+  secret: "${AUTOIOT_JWT_SECRET:?AUTOIOT_JWT_SECRET must be set}"
+  blacklist-prefix: "${AUTOIOT_JWT_BLACKLIST_PREFIX:autoiot:jwt:blacklist:}"
+  user-revoked-before-prefix: "${AUTOIOT_JWT_USER_REVOKED_PREFIX:autoiot:jwt:user-revoked-before:}"
+  user-revoked-before-ttl-hours: ${AUTOIOT_JWT_USER_REVOKED_TTL_HOURS:25}
+  ttl-hours: ${AUTOIOT_JWT_TTL_HOURS:12}
+
+security:
+  login-rate-limit:
+    max-failures: ${AUTOIOT_LOGIN_MAX_FAILURES:5}
+    window-minutes: ${AUTOIOT_LOGIN_WINDOW_MINUTES:15}
+
+autoiot:
+  bootstrap-admin:
+    enabled: ${AUTOIOT_BOOTSTRAP_ADMIN_ENABLED:false}
+    username: ${AUTOIOT_BOOTSTRAP_ADMIN_USERNAME:}
+    password: ${AUTOIOT_BOOTSTRAP_ADMIN_PASSWORD:}
+    nick-name: ${AUTOIOT_BOOTSTRAP_ADMIN_NICK_NAME:系统管理员}
+  mqtt:
+    broker: ${AUTOIOT_MQTT_BROKER:tcp://127.0.0.1:1883}
+    username: ${AUTOIOT_MQTT_USERNAME:}
+    password: ${AUTOIOT_MQTT_PASSWORD:}
+    client-id: ${AUTOIOT_OPENAPI_MQTT_CLIENT_ID:}
+  bandwidth:
+    retention-days: 30
+    cleanup-batch-size: 1000
+  device-online:
+    timeout-minutes: 15
+  warning:
+    ttl-hours: 24

@@ -18,7 +18,7 @@ compose() {
   docker compose --env-file "$root/shared/.env" -p autoiot-app -f "$1/compose.yaml" "${@:2}"
 }
 start() {
-  compose "$1" up -d --wait --wait-timeout 240 --force-recreate || return 1
+  compose "$1" up -d --wait --wait-timeout 240 --force-recreate --remove-orphans || return 1
   local port
   port=$(compose "$1" port web 80 | head -1) || return 1
   curl -fsS --max-time 10 "http://127.0.0.1:${port##*:}/" -o /dev/null || return 1

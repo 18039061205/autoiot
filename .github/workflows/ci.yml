@@ -38,6 +38,10 @@ jobs:
       - name: Build backend packages
         run: mvn -B -DskipTests package
 
+      - name: Validate deployment compose
+        run: docker compose --env-file .env.server.example -f deploy/compose.yaml config --quiet
+        working-directory: .
+
   frontend:
     name: Frontend build
     runs-on: ubuntu-latest

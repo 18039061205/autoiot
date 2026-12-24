@@ -5,8 +5,7 @@
 | 模块 | 端口 | 职责 |
 |---|---:|---|
 | `autoiot-agent` | 无 | Linux 设备端普通 Java 程序，不含 Spring Boot |
-| `autoiot-openapi` | 8084 | 消费 MQTT、缓存查询、在线状态、带宽入库、告警、ACK、清理 |
-| `autoiot-project` | 8083 | 设备管理，并同步 Redis 设备缓存与布隆过滤器 |
+| `autoiot-server` | 8080 | 设备管理、Redis 设备缓存与布隆过滤器、MQTT 消费、在线状态、带宽入库、告警、ACK、清理 |
 
 ## MQTT Topic
 
