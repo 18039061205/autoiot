@@ -7,20 +7,16 @@
 AutoIOT 是一个前后端分离的物联网项目、设备与用户管理后台：
 
 - 前端：Vue 3、TypeScript、Vite、Element Plus、Pinia、Vue Router。
-- 后端：Java 17、Spring Boot 3.2.5、Spring Cloud 2023.0.1、MyBatis-Plus、MySQL。
-- 基础设施：MySQL、Redis；网关通过显式服务 URL 路由到各业务服务，不使用服务注册中心。
-- 鉴权：JWT；网关验签并注入用户请求头；退出登录通过 Redis 黑名单实现。
+- 后端：Java 17、Spring Boot 3.2.5、MyBatis-Plus、MySQL。
+- 基础设施：MySQL、Redis；后端为单个 Spring Boot 进程。
+- 鉴权：JWT；单体服务验签并注入用户请求头；退出登录通过 Redis 黑名单实现。
 - UI 与业务提示以简体中文为主。
 
 ### 服务与端口
 
 | 模块 | 端口 | 职责 |
 |---|---:|---|
-| `autoiot-gateway` | 8080 | 统一入口、JWT 校验、路由转发、用户上下文注入 |
-| `autoiot-auth` | 8081 | 登录、退出、当前用户信息、JWT 签发 |
-| `autoiot-system` | 8082 | 用户、字典、内部用户查询 |
-| `autoiot-project` | 8083 | 项目、设备、设备类型、统计 |
-| `autoiot-openapi` | 8084 | MQTT 消费、带宽入库、在线状态、告警、清理 |
+| `autoiot-server` | 8080 | 鉴权、用户、项目、设备、MQTT 消费、带宽与告警 |
 | `autoiot-agent` | 无 | Linux 设备端普通 Java MQTT 采集程序 |
 | Vite 开发服务器 | 5173 | 前端开发，代理三个后端路由到 8080 |
 
@@ -30,11 +26,7 @@ AutoIOT 是一个前后端分离的物联网项目、设备与用户管理后台
 |---|---|
 | `autoiot_backend/pom.xml` | Maven 聚合父工程和统一版本管理 |
 | `autoiot_backend/autoiot-common` | `Result`、错误码、异常处理、审计基类、用户上下文 |
-| `autoiot_backend/autoiot-gateway` | Spring Cloud Gateway 与全局鉴权过滤器 |
-| `autoiot_backend/autoiot-auth` | 登录、退出、JWT、Redis 令牌黑名单 |
-| `autoiot_backend/autoiot-system` | 用户、字典、系统内部接口 |
-| `autoiot_backend/autoiot-project` | 项目、设备类型、设备及统计 |
-| `autoiot_backend/autoiot-openapi` | MQTT 消费与设备接入数据写入 |
+| `autoiot_backend/autoiot-server` | 单体服务，包含鉴权、用户、项目、设备和 MQTT 接入 |
 | `autoiot_backend/autoiot-agent` | 普通 Java 17、Paho、SQLite 的设备端程序 |
 | `autoiot_ui` | Vue 管理端 |
 | `sql` | 基础表、项目/设备模块表和增量迁移 |
@@ -65,13 +57,13 @@ npm run build          # vue-tsc 类型检查 + Vite 生产构建
 cd autoiot_backend
 mvn test
 mvn -o test            # 本地依赖已缓存时，避免网络波动
-mvn -pl autoiot-system,autoiot-auth -am test
+mvn -pl autoiot-server -am test
 mvn -DskipTests package
 ```
 
 部分 Windows 环境未把 `mvn` 加入 `PATH`，项目又没有 wrapper。此时使用 IntelliJ IDEA 自带 Maven 或 IDE 的 Maven 面板，不要为此随意提交 `.mvn`/wrapper 文件。
 
-当前自动化测试覆盖 `autoiot-auth`、`autoiot-system`、`autoiot-project`、`autoiot-openapi` 和 `autoiot-agent`。修改设备缓存、MQTT、队列或权限逻辑时必须继续补充测试。
+当前自动化测试覆盖 `autoiot-server` 和 `autoiot-agent`。修改设备缓存、MQTT、队列或权限逻辑时必须继续补充测试。
 
 ### 基础设施
 
@@ -114,14 +106,14 @@ docker compose --env-file .env -f docker-compose.server.yml up -d
 - `created*`、`updated*`、`isDeleted`、`version` 由 `AutoMetaObjectHandler` 和数据库默认值维护；除非有明确迁移理由，不要从请求 DTO 接收这些字段。
 - 用户和业务实体默认逻辑删除；项目人员关系存在显式物理删除。删除逻辑必须显式审查，不能混淆两种语义。
 - MyBatis-Plus 的 `updateById` 会忽略 `null` 字段。需要清空描述、备注、项目绑定等字段时，必须使用 `LambdaUpdateWrapper.set(..., null)` 或等价方式。
-- `autoiot-system` 和 `autoiot-project` 都必须保留分页插件与乐观锁插件配置。新增使用 `selectPage` 或 `BaseEntity.version` 的服务模块时，先确认对应配置存在。
+- `autoiot-server` 必须保留分页插件与乐观锁插件配置。
 - 时间字段按 `Asia/Shanghai` 和 `DATETIME(3)` 处理，继续使用 `LocalDateTime` / `LocalDate`。
 
 ### 4.4 身份与权限
 
-- 网关只放行 `/auth/login`；受保护请求需要 `Authorization: Bearer <token>`。
-- 网关验签后注入 `X-User-Id`、`X-User-Name`、`X-Is-Admin`，业务服务通过 `UserContext` 读取身份。
-- 不得信任客户端直接提交的 `X-User-*` 请求头。修改网关时，应先移除客户端传入的同名头再写入可信值。
+- 单体服务只放行 `/auth/login`；受保护请求需要 `Authorization: Bearer <token>`。
+- 单体服务验签后注入 `X-User-Id`、`X-User-Name`、`X-Is-Admin`，业务代码通过 `UserContext` 读取身份。
+- 不得信任客户端直接提交的 `X-User-*` 请求头。修改认证过滤器时，应先移除客户端传入的同名头再写入可信值。
 - 前端菜单和按钮隐藏只是交互约束；所有权限必须在 Controller/Service 中再次校验。
 - 管理员 (`is_admin=1`) 拥有全局管理权限。
 - 项目角色编码固定为：`1=负责人`，`2=编辑`，`3=只读`。不要使用 `sql/init.sql` 旧注释中的 `0/1/2` 编码。
@@ -163,7 +155,7 @@ docker compose --env-file .env -f docker-compose.server.yml up -d
 
 ## 6. API 约定
 
-- 网关路由：`/auth/**`、`/system/**`、`/project/**`。
+- 单体服务接口路径：`/auth/**`、`/system/**`、`/project/**`。
 - 项目与设备接口的主要业务说明维护在 `docs/project-device-api.md`。
 - 字典类型固定为 `project_status`、`device_status`、`project_role`、`device_warning_type`。
 - 项目状态：`0` 未启动、`1` 运行中、`2` 暂停、`3` 终止、`4` 结束。
@@ -188,16 +180,15 @@ docker compose --env-file .env -f docker-compose.server.yml up -d
 
 - 配置通过环境变量注入。不得把密码、JWT secret、内部 API key、生产 IP、令牌或数据库 dump 提交到仓库。
 - `.env.server.example` 和 `.env.app.example` 只能包含占位值；真实 `.env` 保持忽略。
-- 五个 Spring Boot 模块都会自动尝试从当前目录、父目录或祖父目录导入 `.env[.properties]`。在仓库根目录、`autoiot_backend` 或各模块目录启动均可；若从仓库外启动，仍应显式注入环境变量。
-- 网关通过 `AUTOIOT_AUTH_SERVICE_URL`、`AUTOIOT_SYSTEM_SERVICE_URL`、`AUTOIOT_PROJECT_SERVICE_URL` 配置下游地址；登录服务通过 `AUTOIOT_SYSTEM_SERVICE_URL` 调用系统服务。分布式部署时必须配置为下游进程实际可访问的完整 `http://host:port` 地址。
+- 单体服务会自动尝试从当前目录、父目录或祖父目录导入 `.env[.properties]`。在仓库根目录、`autoiot_backend` 或模块目录启动均可；若从仓库外启动，仍应显式注入环境变量。
+- 单体服务通过 `AUTOIOT_SERVER_PORT` 配置监听端口；登录查询用户在进程内调用。
 - 测试、构建和 mock 不应连接生产/共享 MySQL 或 Redis；确实需要联调时先确认环境，并在结束后清理测试数据。
-- 业务服务当前暴露 8081、8082、8083；生产环境应只暴露网关，中间件和内部服务通过网络/防火墙隔离。
-- `/system/internal/**` 使用 `X-Internal-Api-Key` 保护，并由网关显式拒绝公开访问；登录服务通过 Feign 拦截器注入 key。
-- `system` 和 `project` 的全部业务路由都要求网关或可信服务注入 `X-Internal-Api-Key`。不得信任客户端身份头。
+- 生产环境仅需暴露单体服务的 HTTP 入口，中间件通过网络/防火墙隔离。
+- `/system/internal/**` 不对外提供；登录查询用户在进程内调用。不得信任客户端身份头。
 - 服务端权限是唯一权威；前端按钮和菜单隐藏仅用于改善体验。
 - 服务器版 Nginx 使用 Vue Router history fallback，并把三个 API 前缀代理到宿主机 8080；前端必须先在本地构建出 `autoiot_ui/dist`。
 - 本地 `docker-compose.yml` 的 Redis 未启用密码，`AUTOIOT_REDIS_PASSWORD` 应留空；服务器版 compose 启用密码，环境变量必须一致。
-- 凭据轮换后必须结束旧 Java 进程并重新启动所有后端模块，旧连接池或旧 token 不会自动切换到新配置。
+- 凭据轮换后必须结束旧 Java 进程并重新启动单体服务，旧连接池或旧 token 不会自动切换到新配置。
 - `start-frontend.cmd` 使用脚本所在目录定位 `autoiot_ui`，可跨机器启动；仍然优先使用 `npm run dev` 便于观察终端输出。
 
 ## 9. 修改与验收清单

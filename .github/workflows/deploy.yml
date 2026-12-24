@@ -1,0 +1,85 @@
+name: Deploy AutoIOT
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev]
+    tags: ['deploy-manual-*']
+permissions:
+  contents: read
+concurrency:
+  group: autoiot-production
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: autoiot_backend/**/pom.xml
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: autoiot_ui/package-lock.json
+      - run: mvn -B package
+        working-directory: autoiot_backend
+      - run: |
+          npm ci
+          npm audit --omit=dev --audit-level=high
+          npm run build
+        working-directory: autoiot_ui
+      - name: Validate deployment compose
+        run: docker compose --env-file .env.server.example -f deploy/compose.yaml config --quiet
+      - name: Package server release
+        run: |
+          mkdir bundle
+          cp deploy/{compose.yaml,default.conf} bundle/
+          cp -r autoiot_ui/dist bundle/
+          cp autoiot_backend/autoiot-server/target/autoiot-server-*-SNAPSHOT.jar bundle/server.jar
+          git rev-parse HEAD > bundle/REVISION
+          tar czf release.tar.gz -C bundle .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: server-release
+          path: release.tar.gz
+          retention-days: 3
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: server-release
+      - name: Install release over SSH
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
+          DEPLOY_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          : "${DEPLOY_HOST:?}" "${DEPLOY_USER:?}" "${DEPLOY_KEY:?}" "${KNOWN_HOSTS:?}"
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          if ! ssh-keygen -y -P '' -f ~/.ssh/deploy_key > /dev/null 2>&1; then
+            echo 'DEPLOY_SSH_KEY is not a valid unencrypted OpenSSH private key after newline normalization' >&2
+            exit 1
+          fi
+          printf '%s\n' "$KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
+          args=(-i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15)
+          dest="$DEPLOY_USER@$DEPLOY_HOST"
+          archive="/opt/autoiot/release-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.tar.gz"
+          scp "${args[@]}" -P "$DEPLOY_PORT" release.tar.gz "$dest:$archive"
+          mode=auto
+          if [[ $GITHUB_EVENT_NAME == workflow_dispatch || $GITHUB_REF == refs/tags/deploy-manual-* ]]; then mode=manual; fi
+          ssh "${args[@]}" -p "$DEPLOY_PORT" "$dest" "bash -s -- '$archive' '$mode'" < deploy/release.sh

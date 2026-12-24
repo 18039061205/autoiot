@@ -2,10 +2,10 @@
 
 ## 1. 通用约定
 
-- 网关路由：`/system/**` → `autoiot-system`，`/project/**` → `autoiot-project`。
+- 单体服务 `autoiot-server` 在 8080 端口提供 `/auth/**`、`/system/**`、`/project/**`。
 - 所有接口除 `/auth/login` 外都需要请求头 `Authorization: Bearer <token>`。
-- 网关会把当前用户上下文写入请求头：`X-User-Id`、`X-User-Name`、`X-Is-Admin`。
-- 浏览器或外部客户端只能访问网关，不应直接调用 8082/8083。网关会额外注入服务间 `X-Internal-Api-Key`，缺失时业务服务直接返回 404。
+- 服务验签后覆盖当前用户上下文请求头：`X-User-Id`、`X-User-Name`、`X-Is-Admin`。客户端提交的同名头会被移除。
+- `/system/internal/**` 不对外提供；登录查询用户在进程内调用。
 - 统一响应结构：
 
 ```json
@@ -57,7 +57,7 @@
 
 ---
 
-## 3. 用户与项目关联接口（autoiot-system）
+## 3. 用户与项目关联接口
 
 ### 3.1 项目负责人下拉
 
@@ -143,7 +143,7 @@
 
 ---
 
-## 4. 项目管理接口（autoiot-project）
+## 4. 项目管理接口
 
 ### 4.1 项目分页
 
@@ -251,7 +251,7 @@
 
 ---
 
-## 5. 设备类型接口（autoiot-project）
+## 5. 设备类型接口
 
 ### 5.1 设备类型下拉
 
@@ -293,7 +293,7 @@
 
 ---
 
-## 6. 设备管理接口（autoiot-project）
+## 6. 设备管理接口
 
 ### 6.1 设备分页
 
