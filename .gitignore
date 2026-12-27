@@ -16,6 +16,8 @@ venv/
 .ruff_cache/
 
 node_modules/
+autoiot_ui/test-results/
+autoiot_ui/playwright-report/
 dist/
 build/
 .vite/

@@ -378,7 +378,14 @@ onMounted(async () => {
         <el-table-column prop="deviceSn" label="设备SN" min-width="180" />
         <el-table-column prop="deviceTypeName" label="设备类型" min-width="130" />
         <el-table-column prop="deviceMac" label="MAC地址" min-width="160" />
-        <el-table-column label="状态" width="100">
+        <el-table-column label="在线状态" width="110">
+          <template #default="{ row }">
+            <el-tag v-if="row.onlineStatus === 1" type="success" size="small">在线</el-tag>
+            <el-tag v-else-if="row.onlineStatus === 0" type="info" size="small">离线</el-tag>
+            <span v-else>未知</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="设备状态" width="110">
           <template #default="{ row }">
             <el-tag :type="statusTagType(row.deviceStatus)" size="small">
               {{ row.deviceStatusName }}

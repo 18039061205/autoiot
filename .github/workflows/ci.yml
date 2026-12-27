@@ -68,6 +68,10 @@ jobs:
 
       - name: Type check and build
         run: npm run build
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Playwright isolated UI regression
+        run: npx playwright test
 
   diff:
     name: Diff hygiene
