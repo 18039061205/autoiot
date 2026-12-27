@@ -33,6 +33,11 @@ jobs:
           npm audit --omit=dev --audit-level=high
           npm run build
         working-directory: autoiot_ui
+      - name: Playwright isolated UI regression
+        working-directory: autoiot_ui
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test
       - name: Validate deployment compose
         run: docker compose --env-file .env.server.example -f deploy/compose.yaml config --quiet
       - name: Package server release

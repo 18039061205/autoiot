@@ -314,6 +314,8 @@
 
 返回：`Result<IPage<DeviceVO>>`
 
+列表中的 `onlineStatus` 表示最近一次查询时的在线状态（1 在线、0 离线，缺失或异常时界面显示未知），独立于生命周期字段 `deviceStatus`。设备管理和项目设备列表均在重新查询时更新。
+
 ### 6.2 设备详情
 
 `GET /project/device/{id}`

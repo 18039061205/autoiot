@@ -675,9 +675,9 @@ button {
 
 .el-table {
   --el-table-border-color: rgba(0, 0, 0, 0.055);
-  --el-table-header-bg-color: transparent;
-  --el-table-row-hover-bg-color: rgba(0, 113, 227, 0.035);
-  --el-table-tr-bg-color: transparent;
+  --el-table-header-bg-color: #fff;
+  --el-table-row-hover-bg-color: #f6faff;
+  --el-table-tr-bg-color: #fff;
   border-radius: 15px;
   color: #3f3f43;
   background: transparent;
@@ -696,14 +696,15 @@ button {
   font-weight: 700;
   letter-spacing: 0.065em;
   text-transform: uppercase;
-  background: transparent;
+  background-color: var(--el-table-header-bg-color);
 }
 
 .el-table td.el-table__cell {
   height: 58px;
   border-bottom: 1px solid rgba(0, 0, 0, 0.05);
   font-size: 13px;
-  background: transparent;
+  /* 固定操作列必须遮住横向滚动到下方的文字。 */
+  background-color: var(--el-table-tr-bg-color);
 }
 
 .el-table tr:last-child td.el-table__cell {
