@@ -1,0 +1,8 @@
+# Local simulator only. Use a dedicated test device and test broker.
+agent.mode=mock
+mqtt.broker=tcp://127.0.0.1:1883
+mqtt.username=
+mqtt.password=
+device.sn=SN12345678901234
+device.mac=02:AA:BB:CC:DD:EE
+heartbeat.interval.seconds=30

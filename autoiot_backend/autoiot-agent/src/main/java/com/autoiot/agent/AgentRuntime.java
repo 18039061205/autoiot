@@ -24,7 +24,7 @@ public class AgentRuntime implements AutoCloseable {
     private static final long MAX_QUEUE = 576;
 
     private final AgentConfig config;
-    private final LinuxNetworkMonitor monitor;
+    private final NetworkMonitor monitor;
     private final PersistentQueue queue;
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final MqttAgentClient mqttClient;
@@ -52,7 +52,8 @@ public class AgentRuntime implements AutoCloseable {
 
     public AgentRuntime(AgentConfig config) throws Exception {
         this.config = config;
-        this.monitor = new LinuxNetworkMonitor(config.networkInterface());
+        this.monitor = config.mock() ? new MockNetworkMonitor(config.mockMac())
+                : new LinuxNetworkMonitor(config.networkInterface());
         this.queue = new PersistentQueue(config.queuePath(), config.queueMaxRecords());
         this.baseline = monitor.snapshot();
         this.mqttClient = new MqttAgentClient(config, objectMapper, this::onAck, this::onConnected);
@@ -62,9 +63,23 @@ public class AgentRuntime implements AutoCloseable {
         running.set(true);
         sender.scheduleWithFixedDelay(this::drainOne, 1, 1, TimeUnit.SECONDS);
         connector.execute(this::connectUntilConnected);
+        sender.scheduleWithFixedDelay(this::heartbeat, config.heartbeatSeconds(),
+                config.heartbeatSeconds(), TimeUnit.SECONDS);
         scheduleNextBoundary();
         log.info("Agent启动完成: sn={}, interface={}, queueLimit={}",
                 config.sn(), baseline.interfaceName(), config.queueMaxRecords());
+    }
+
+    private void heartbeat() {
+        if (!running.get() || !mqttClient.isConnected()) {
+            return;
+        }
+        try {
+            mqttClient.publishOnline();
+            log.debug("心跳已发布: sn={}", config.sn());
+        } catch (Exception e) {
+            log.warn("心跳发送失败，等待下一周期");
+        }
     }
 
     private void connectUntilConnected() {
@@ -139,6 +154,7 @@ public class AgentRuntime implements AutoCloseable {
                 queue.resetSentState();
                 mqttClient.publishOnline();
                 mqttClient.publishRegister(monitor.mac(), monitor.privateIp());
+                log.info("上线与注册已发布: sn={}", config.sn());
                 sendPacer.reset();
                 drainOne();
             } catch (Exception e) {

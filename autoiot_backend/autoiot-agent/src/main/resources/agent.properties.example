@@ -6,6 +6,7 @@ device.sn=REPLACE_WITH_DEVICE_SN
 network.interface=auto
 
 collect.interval.seconds=300
+heartbeat.interval.seconds=30
 ack.retry.millis=60000
 queue.path=/var/lib/autoiot-agent/queue.db
 queue.max-records=576
