@@ -25,6 +25,17 @@ class DeviceMaintenanceSchedulerTest {
     private DeviceCacheStore cacheStore;
     private DeviceMaintenanceScheduler scheduler;
 
+    @Test
+    void defaultsToTwoMinuteTimeoutAndThirtySecondScan() throws Exception {
+        var type = DeviceMaintenanceScheduler.class;
+        var timeout = type.getDeclaredField("offlineTimeoutMinutes")
+                .getAnnotation(org.springframework.beans.factory.annotation.Value.class);
+        var scan = type.getDeclaredMethod("markTimeoutDevicesOffline")
+                .getAnnotation(org.springframework.scheduling.annotation.Scheduled.class);
+        org.junit.jupiter.api.Assertions.assertEquals("${autoiot.device-online.timeout-minutes:2}", timeout.value());
+        org.junit.jupiter.api.Assertions.assertEquals("${autoiot.device-online.check-interval-ms:30000}", scan.fixedDelayString());
+    }
+
     @BeforeEach
     void setUp() {
         deviceMapper = mock(AuDeviceMapper.class);
@@ -35,7 +46,7 @@ class DeviceMaintenanceSchedulerTest {
                 cacheStore,
                 mock(RedissonClient.class)
         );
-        ReflectionTestUtils.setField(scheduler, "offlineTimeoutMinutes", 15L);
+        ReflectionTestUtils.setField(scheduler, "offlineTimeoutMinutes", 2L);
     }
 
     @Test

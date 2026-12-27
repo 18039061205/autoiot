@@ -33,7 +33,7 @@ public class DeviceMaintenanceScheduler {
     private final DeviceCacheStore cacheStore;
     private final RedissonClient redissonClient;
 
-    @Value("${autoiot.device-online.timeout-minutes:15}")
+    @Value("${autoiot.device-online.timeout-minutes:2}")
     private long offlineTimeoutMinutes;
 
     @Value("${autoiot.bandwidth.retention-days:30}")
@@ -42,7 +42,7 @@ public class DeviceMaintenanceScheduler {
     @Value("${autoiot.bandwidth.cleanup-batch-size:1000}")
     private int cleanupBatchSize;
 
-    @Scheduled(fixedDelayString = "${autoiot.device-online.check-interval-ms:60000}")
+    @Scheduled(fixedDelayString = "${autoiot.device-online.check-interval-ms:30000}")
     public void markTimeoutDevicesOffline() {
         LocalDateTime now = TimeSupport.now();
         LocalDateTime cutoff = now.minusMinutes(offlineTimeoutMinutes);

@@ -9,7 +9,7 @@ import java.nio.file.Path;
 import java.util.Enumeration;
 import java.util.List;
 
-public class LinuxNetworkMonitor {
+public class LinuxNetworkMonitor implements NetworkMonitor {
 
     private final String configuredInterface;
     private volatile String interfaceName;

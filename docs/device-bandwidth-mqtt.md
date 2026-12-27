@@ -4,7 +4,7 @@
 
 | 模块 | 端口 | 职责 |
 |---|---:|---|
-| `autoiot-agent` | 无 | Linux 设备端普通 Java 程序，不含 Spring Boot |
+| `autoiot-agent` | 无 | Java 17，Linux 实采或跨平台本地模拟 |
 | `autoiot-server` | 8080 | 设备管理、Redis 设备缓存与布隆过滤器、MQTT 消费、在线状态、带宽入库、告警、ACK、清理 |
 
 ## MQTT Topic
@@ -69,6 +69,22 @@ ACK：
 
 ## Agent
 
+### Windows 本地模拟
+
+在 autoiot_backend/autoiot-agent 下将 agent.local.properties.example 复制成 agent.local.properties（Git 已忽略）。配置测试 Broker、凭据和专用测试设备的 SN、MAC。示例只连接本机，需自行提供 MQTT Broker。不要复用运行中设备的 SN，相同客户端 ID 会导致原连接断开。
+
+在 IDEA 运行 AgentApplication，工作目录选 Agent 模块目录，Program arguments 填 `--config agent.local.properties`。也可以在该目录打包后运行：
+
+```powershell
+java -jar target/autoiot-agent-1.0.0-SNAPSHOT.jar --config agent.local.properties
+```
+
+- 默认或显式 `agent.mode=linux` 使用原网卡采集。仅 `agent.mode=mock` 模拟网卡，SN 为 SN 加 14 位数字，MAC 支持冒号或短横线，注册 IP 固定为 127.0.0.1。
+- 模拟数据通过真实 MQTT 上报，可更新设备状态和历史记录。Linux 与模拟模式连接后都发 ONLINE 和 register，此后每 heartbeat.interval.seconds 秒发 ONLINE（默认 30，允许 1 到 119），断线期间不缓存心跳。状态消息无应用 ACK。
+- 每 5 分钟整点模拟 1 到 100 Mbps，沿用带宽应用 ACK 和重试。默认队列在用户目录 .autoiot-agent/mock 下按 Broker、MAC 和 SN 分隔。手动配置 queue.path 时请给每个模拟设备分配独立文件，勿与实采共用。
+
+### 设备端采集
+
 - 普通 Java 17，不使用 Spring Boot。
 - 配置通过只读卷挂载到 `/etc/autoiot/agent.properties`。
 - JVM：`-Xms32m -Xmx64m -XX:MaxMetaspaceSize=64m`。
@@ -91,7 +107,8 @@ ACK：
 - Redis 设备 Key：`autoiot:device:sn:{sn}`。
 - `device_status` 是生命周期状态，`online_status` 是在线状态。
 - 弃用设备仍允许上线和上报。
-- 15 分钟无注册、带宽或状态消息自动离线。
+- 服务端默认每 30 秒扫描，超过 2 分钟无有效注册、带宽或 ONLINE 消息时标记离线。收到 OFFLINE 立即标记离线。自定义心跳应短于超时且预留网络延迟。配置项为 autoiot.device-online.timeout-minutes 和 autoiot.device-online.check-interval-ms。
+- dev 发布流程单独提供 autoiot-agent 构件。设备需替换 JAR 并重启，旧版仅靠 5 分钟带宽上报会误离线。升级期间可临时将服务端超时恢复为 15 分钟。
 - 设备存在带宽历史时禁止删除，只能修改为弃用状态。
 
 ## 幂等

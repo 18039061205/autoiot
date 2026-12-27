@@ -40,6 +40,12 @@ jobs:
           npx playwright test
       - name: Validate deployment compose
         run: docker compose --env-file .env.server.example -f deploy/compose.yaml config --quiet
+      - name: Publish standalone device agent
+        uses: actions/upload-artifact@v4
+        with:
+          name: autoiot-agent
+          path: autoiot_backend/autoiot-agent/target/autoiot-agent-*-SNAPSHOT.jar
+          if-no-files-found: error
       - name: Package server release
         run: |
           mkdir bundle
