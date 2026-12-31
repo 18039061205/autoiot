@@ -378,6 +378,7 @@ onMounted(async () => {
         <el-table-column prop="deviceSn" label="设备SN" min-width="180" />
         <el-table-column prop="deviceTypeName" label="设备类型" min-width="130" />
         <el-table-column prop="deviceMac" label="MAC地址" min-width="160" />
+        <el-table-column label="版本号" width="120"><template #default="{ row }">{{ row.agentVersion || '未知' }}</template></el-table-column>
         <el-table-column label="在线状态" width="110">
           <template #default="{ row }">
             <el-tag v-if="row.onlineStatus === 1" type="success" size="small">在线</el-tag>

@@ -336,6 +336,7 @@ public class DeviceService {
         vo.setDeviceProjectName(device.getDeviceProjectName());
         vo.setProjectRemark(device.getProjectRemark());
         vo.setOnlineStatus(device.getOnlineStatus());
+        vo.setAgentVersion(device.getAgentVersion());
         vo.setPrivateIp(device.getPrivateIp());
         vo.setPublicIp(device.getPublicIp());
         vo.setLastOnlineTime(device.getLastOnlineTime());

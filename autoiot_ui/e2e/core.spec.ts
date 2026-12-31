@@ -58,6 +58,7 @@ const test = base.extend<{ login: (name: Account, wrong?: boolean) => Promise<vo
         case 'GET /project/device/page':
           if (account !== 'admin') expect(url.searchParams.get('projectId')).toBe(id)
           return reply(list(bound ? (account === 'admin' ? [1, 0, null] : [1]).map((onlineStatus, index) => ({
+            agentVersion: index === 0 ? '1.0.0' : undefined,
             id: String(51 + index), deviceSn: index ? sn.slice(0, -1) + index : sn,
             deviceProjectId: id, deviceStatus: 1, deviceStatusName: '正常', onlineStatus,
             createdTime: '2026-12-13 16:48:34'
@@ -87,9 +88,11 @@ test('设备在线状态与生命周期分开显示', async ({ page, login }) =>
   await page.goto('/device')
   await expect(page.getByRole('columnheader', { name: '在线状态' })).toBeVisible()
   const rows = page.locator('.el-table__body tr')
+  const statusColumn = (await page.getByRole('columnheader').allTextContents()).findIndex(text => text.trim() === '在线状态')
+  await expect(rows.first()).toContainText('1.0.0')
   for (const [i, state] of ['在线', '离线', '未知'].entries()) {
     await expect(rows.nth(i)).toContainText('正常')
-    await expect(rows.nth(i).getByText(state, { exact: true })).toBeVisible()
+    await expect(rows.nth(i).locator('td').nth(statusColumn)).toHaveText(state)
   }
 })
 

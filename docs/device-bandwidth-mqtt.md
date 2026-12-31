@@ -140,3 +140,8 @@ java -jar target/autoiot-agent-1.0.0-SNAPSHOT.jar --config agent.local.propertie
 - 每批删除 1,000 条，循环到没有过期数据。
 - 使用 Redis 分布式锁防止多实例重复清理。
 - 告警页面暂不实现。
+
+## Agent 版本上报
+AgentVersion.AGENT_VERSION 初始为 1.0.0。连接成功和每次 ONLINE 心跳都携带 agentVersion 字符串。
+服务端保存合法三段版本并同步 Redis 快照。旧 Agent 缺字段、格式非法及 OFFLINE 消息均不清空已知版本；格式非法不影响在线判定。
+版本显示为未知表示尚未收到合法版本。版本管理登记安装包 URL，本阶段不下载、上传或自动升级。

@@ -25,4 +25,5 @@ public class AuDevice extends BaseEntity {
     private String privateIp;
     private String publicIp;
     private LocalDateTime lastOnlineTime;
+    private String agentVersion;
 }

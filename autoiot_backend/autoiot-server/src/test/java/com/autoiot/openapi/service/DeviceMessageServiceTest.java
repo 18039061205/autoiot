@@ -1,6 +1,7 @@
 package com.autoiot.openapi.service;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -49,6 +50,29 @@ class DeviceMessageServiceTest {
                 cacheStore,
                 mock(RedissonClient.class)
         );
+    }
+
+    @Test
+    void onlineReportsVersionAndOldMessagesPreserveIt() throws Exception {
+        var snapshot = device("SN12345678901234", "AA:BB:CC:DD:EE:FF");
+        when(lookupService.resolve(snapshot.getDeviceSn())).thenReturn(snapshot);
+        var payload = new java.util.HashMap<String, Object>();
+        payload.put("sn", snapshot.getDeviceSn()); payload.put("status", "ONLINE");
+        payload.put("agentVersion", "1.0.0");
+        service.handleStatus(snapshot.getDeviceSn(), objectMapper.writeValueAsString(payload));
+        assertEquals("1.0.0", snapshot.getAgentVersion());
+        verify(deviceMapper).updateAgentVersion(5L, "1.0.0");
+        for (String version : java.util.List.of("bad", "01.0.0", "")) {
+            payload.put("agentVersion", version);
+            service.handleStatus(snapshot.getDeviceSn(), objectMapper.writeValueAsString(payload));
+            assertEquals("1.0.0", snapshot.getAgentVersion());
+        }
+        payload.remove("agentVersion");
+        service.handleStatus(snapshot.getDeviceSn(), objectMapper.writeValueAsString(payload));
+        payload.put("status", "OFFLINE");
+        service.handleStatus(snapshot.getDeviceSn(), objectMapper.writeValueAsString(payload));
+        assertEquals("1.0.0", snapshot.getAgentVersion());
+        verify(deviceMapper, org.mockito.Mockito.times(1)).updateAgentVersion(any(), any());
     }
 
     @Test

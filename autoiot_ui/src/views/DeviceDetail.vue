@@ -68,6 +68,7 @@ onMounted(load)
       <el-descriptions :column="2" border>
         <el-descriptions-item label="设备 SN">{{ device.deviceSn }}</el-descriptions-item>
         <el-descriptions-item label="MAC">{{ device.deviceMac || '—' }}</el-descriptions-item>
+        <el-descriptions-item label="Agent版本">{{ device.agentVersion || '未知' }}</el-descriptions-item>
         <el-descriptions-item label="设备类型">{{ device.deviceTypeName || '—' }}</el-descriptions-item>
         <el-descriptions-item label="所属项目">{{ device.deviceProjectName || '未绑定' }}</el-descriptions-item>
         <el-descriptions-item label="在线状态">{{ device.onlineStatus === 1 ? '在线' : device.onlineStatus === 0 ? '离线' : '未知' }}</el-descriptions-item>

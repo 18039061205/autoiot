@@ -21,4 +21,5 @@ public class DeviceCacheSnapshot implements Serializable {
     private String privateIp;
     private String publicIp;
     private LocalDateTime lastOnlineTime;
+    private String agentVersion;
 }

@@ -7,6 +7,9 @@ import com.autoiot.openapi.entity.AuDevice;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 
 public interface AuDeviceMapper extends BaseMapper<AuDevice> {
+    @Update("UPDATE au_device SET agent_version = #{version} WHERE id = #{id} AND is_deleted = 0")
+    int updateAgentVersion(@Param("id") Long id, @Param("version") String version);
+
 
     @Update("""
             UPDATE au_device

@@ -18,6 +18,20 @@ jobs:
     name: Backend tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: isolated-test-only
+          MYSQL_DATABASE: autoiot_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pisolated-test-only"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      AUTOIOT_TEST_MYSQL_URL: jdbc:mysql://127.0.0.1:3306/autoiot_test?allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=Asia/Shanghai
+      AUTOIOT_TEST_MYSQL_PASSWORD: isolated-test-only
     defaults:
       run:
         working-directory: autoiot_backend
