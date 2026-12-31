@@ -50,6 +50,11 @@ const test = base.extend<{ login: (name: Account, wrong?: boolean) => Promise<vo
         case 'GET /system/user/options':
         case 'GET /project/device-type/options':
         case 'GET /system/dict/items': return reply([])
+        case 'GET /project/device/51': return reply({ id: '51', deviceSn: sn, onlineStatus: 1, deviceProjectId: id })
+        case 'GET /project/device/51/bandwidth': {
+          const day = url.searchParams.get('date')
+          return reply([{ collectTime: day + ' 09:00:00', uploadSpeed: 20 }, { collectTime: day + ' 09:05:00', uploadSpeed: 40 }])
+        }
         case 'GET /project/device/page':
           if (account !== 'admin') expect(url.searchParams.get('projectId')).toBe(id)
           return reply(list(bound ? (account === 'admin' ? [1, 0, null] : [1]).map((onlineStatus, index) => ({
@@ -155,3 +160,22 @@ for (const name of ['leader', 'editor', 'reader'] as const) {
     await expect(page).toHaveURL(/\/403$/)
   })
 }
+
+test('设备详情默认单日带宽并支持七日选择、空数据及失败重试', async ({ page, login }) => {
+  await login('admin')
+  await page.goto('/device')
+  await page.getByRole('button', { name: '详情', exact: true }).first().click()
+  await expect(page.getByRole('img', { name: '设备单日上传带宽折线图' })).toBeVisible()
+  await expect(page.locator('circle')).toHaveCount(2)
+  await page.locator('.el-select__wrapper').click()
+  await expect(page.getByRole('option')).toHaveCount(7)
+  await page.getByRole('option').nth(6).click()
+  await expect(page.getByRole('img', { name: '设备单日上传带宽折线图' })).toBeVisible()
+  await page.route('**/project/device/51/bandwidth?*', route => route.fulfill({ json: { code: 200, data: [] } }))
+  await page.getByRole('button', { name: '刷新', exact: true }).click()
+  await expect(page.getByText('该日期暂无带宽记录')).toBeVisible()
+  await page.route('**/project/device/51/bandwidth?*', route => route.fulfill({ status: 500, json: { code: 500, message: '查询失败' } }))
+  await page.getByRole('button', { name: '刷新', exact: true }).click()
+  await expect(page.getByText('设备详情加载失败')).toBeVisible()
+  await expect(page.getByRole('button', { name: '重试', exact: true })).toBeVisible()
+})

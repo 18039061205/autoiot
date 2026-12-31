@@ -47,6 +47,39 @@ class DeviceServiceTest {
     private DeviceService deviceService;
 
     @Test
+    void bandwidthUsesShanghaiDayAndRejectsOutsideSevenDays() {
+        AuDevice device = new AuDevice();
+        device.setId(5L);
+        when(deviceMapper.selectById(5L)).thenReturn(device);
+        when(support.isAdmin()).thenReturn(true);
+        var today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Shanghai"));
+        when(bandwidthMapper.findDay(any(), any(), any())).thenReturn(java.util.List.of());
+        assertEquals(java.util.List.of(), deviceService.bandwidth(5L, null));
+        verify(bandwidthMapper).findDay(5L, today.atStartOfDay(), today.plusDays(1).atStartOfDay());
+        deviceService.bandwidth(5L, today.minusDays(6));
+        assertThrows(BusinessException.class, () -> deviceService.bandwidth(5L, today.minusDays(7)));
+        assertThrows(BusinessException.class, () -> deviceService.bandwidth(5L, today.plusDays(1)));
+    }
+
+    @Test
+    void bandwidthRejectsUnboundDeviceForNonAdmin() {
+        when(deviceMapper.selectById(5L)).thenReturn(new AuDevice());
+        assertThrows(BusinessException.class, () -> deviceService.bandwidth(5L, null));
+        verify(bandwidthMapper, never()).findDay(any(), any(), any());
+    }
+
+    @Test
+    void bandwidthRequiresDeviceProjectAccess() {
+        AuDevice device = new AuDevice();
+        device.setDeviceProjectId(10L);
+        when(deviceMapper.selectById(5L)).thenReturn(device);
+        org.mockito.Mockito.doThrow(new BusinessException(ResultCode.FORBIDDEN, "无权访问"))
+                .when(support).requireProjectAccess(10L);
+        assertThrows(BusinessException.class, () -> deviceService.bandwidth(5L, null));
+        verify(bandwidthMapper, never()).findDay(any(), any(), any());
+    }
+
+    @Test
     void unboundOptionsShouldRequireAdminOrProjectLeader() {
         when(support.isAdmin()).thenReturn(false);
         when(support.isProjectLeader()).thenReturn(false);

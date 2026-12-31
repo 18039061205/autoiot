@@ -439,3 +439,6 @@
 | 3004 | DEVICE_MAC_EXISTS | MAC 地址已存在 |
 | 3005 | DEVICE_IMMUTABLE_FIELD | SN/MAC 不可修改 |
 | 3006 | DEVICE_OUT_OF_SCOPE | 无权操作该设备 |
+
+### 设备单日带宽
+GET /project/device/{id}/bandwidth?date=YYYY-MM-DD。date 可省略，默认北京时间今天，仅允许今天及前六天。返回 collectTime、uploadSpeed 数组（Mbps），按采集时间升序，时间区间左闭右开。权限与设备详情一致，未授权用户不能读取带宽。无数据返回空数组。页面单日曲线保留缺失采样断点。

@@ -63,6 +63,13 @@ export interface PageResult<T> {
 export const fetchDevices = (params: DeviceQuery) =>
   request.get('/project/device/page', { params }) as Promise<Result<PageResult<DeviceVO>>>
 
+export interface DeviceBandwidthVO {
+  collectTime: string
+  uploadSpeed: number
+}
+export const fetchDeviceBandwidth = (id: string, date: string) =>
+  request.get('/project/device/' + id + '/bandwidth', { params: { date } }) as Promise<Result<DeviceBandwidthVO[]>>
+
 export const fetchDevice = (id: string) =>
   request.get(`/project/device/${id}`) as Promise<Result<DeviceVO>>
 

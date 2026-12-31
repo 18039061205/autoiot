@@ -395,8 +395,9 @@ onMounted(async () => {
         <el-table-column prop="deviceProjectName" label="归属项目" min-width="130" />
         <el-table-column prop="projectRemark" label="项目备注" min-width="180" show-overflow-tooltip />
         <el-table-column prop="createdTime" label="创建时间" min-width="170" />
-        <el-table-column label="操作" width="280" fixed="right">
+        <el-table-column label="操作" width="340" fixed="right">
           <template #default="{ row }">
+            <el-button link type="primary" @click="router.push({ name: 'DeviceDetail', params: { id: row.id } })">详情</el-button>
             <el-button v-if="canManageProject" link type="primary" size="small" @click="openEdit(row)">
               {{ userStore.isAdmin ? '编辑' : '备注' }}
             </el-button>
