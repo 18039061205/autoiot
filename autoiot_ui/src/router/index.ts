@@ -44,6 +44,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '项目设备', projectAccess: true }
       },
       {
+        path: 'device/:id',
+        name: 'DeviceDetail',
+        component: () => import('@/views/DeviceDetail.vue'),
+        meta: { title: '设备详情', projectAccess: true }
+      },
+      {
         path: 'device-type',
         name: 'DeviceTypeManage',
         component: () => import('@/views/DeviceTypeManage.vue'),

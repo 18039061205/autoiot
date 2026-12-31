@@ -73,6 +73,16 @@ public class DeviceService {
         return result;
     }
 
+    public List<com.autoiot.project.domain.DeviceBandwidthVO> bandwidth(Long id, java.time.LocalDate date) {
+        detail(id);
+        java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Shanghai"));
+        java.time.LocalDate day = date == null ? today : date;
+        if (day.isBefore(today.minusDays(6)) || day.isAfter(today)) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "仅支持查询最近七天的单日带宽");
+        }
+        return bandwidthMapper.findDay(id, day.atStartOfDay(), day.plusDays(1).atStartOfDay());
+    }
+
     public DeviceVO detail(Long id) {
         AuDevice device = findDevice(id);
         if (device.getDeviceProjectId() != null) {

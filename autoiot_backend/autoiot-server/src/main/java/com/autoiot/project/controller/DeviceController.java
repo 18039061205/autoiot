@@ -42,6 +42,15 @@ public class DeviceController {
         return Result.ok(deviceService.unboundOptions());
     }
 
+    @GetMapping("/{id}/bandwidth")
+    public Result<List<com.autoiot.project.domain.DeviceBandwidthVO>> bandwidth(
+            @PathVariable Long id,
+            @org.springframework.web.bind.annotation.RequestParam(required = false)
+            @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE)
+            java.time.LocalDate date) {
+        return Result.ok(deviceService.bandwidth(id, date));
+    }
+
     @GetMapping("/{id}")
     public Result<DeviceVO> detail(@PathVariable Long id) {
         return Result.ok(deviceService.detail(id));

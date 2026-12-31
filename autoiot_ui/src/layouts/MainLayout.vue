@@ -37,7 +37,7 @@ const menus = computed(() => {
 })
 
 const active = computed(() => {
-  return route.path.startsWith('/project-device') ? '/project' : route.path
+  return route.path.startsWith('/device/') ? (store.isAdmin ? '/device' : '/project') : route.path.startsWith('/project-device') ? '/project' : route.path
 })
 
 const avatarText = computed(() => (store.displayName || 'A').trim().slice(0, 1).toUpperCase())
