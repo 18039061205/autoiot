@@ -40,8 +40,6 @@ class AgentVersionDatabaseTest {
             factory.setDataSource(ds);
             var config = new MybatisConfiguration();
             config.setMapUnderscoreToCamelCase(true);
-            config.addMapper(AuAgentVersionMapper.class);
-            config.addMapper(AuDeviceTypeMapper.class);
             factory.setConfiguration(config);
             var plugins = new com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor();
             plugins.addInnerInterceptor(new com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor(
@@ -50,6 +48,9 @@ class AgentVersionDatabaseTest {
             factory.setPlugins(plugins);
             var global = new GlobalConfig();
             global.setMetaObjectHandler(new AutoMetaObjectHandler());
+            com.baomidou.mybatisplus.core.toolkit.GlobalConfigUtils.setGlobalConfig(config, global);
+            config.addMapper(AuAgentVersionMapper.class);
+            config.addMapper(AuDeviceTypeMapper.class);
             factory.setGlobalConfig(global);
             var session = new SqlSessionTemplate(factory.getObject());
             var mapper = session.getMapper(AuAgentVersionMapper.class);
