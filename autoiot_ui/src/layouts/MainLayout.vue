@@ -19,6 +19,7 @@ const menus = computed(() => {
     { path: '/home', title: '概览', icon: 'House', adminOnly: false, projectAccess: false },
     { path: '/project', title: '项目', icon: 'FolderOpened', adminOnly: false, projectAccess: true },
     { path: '/device', title: '设备', icon: 'Monitor', adminOnly: true, projectAccess: false },
+    { path: '/agent-version', title: '设备版本', icon: 'Files', adminOnly: true, projectAccess: false },
     { path: '/device-type', title: '类型', icon: 'Cpu', adminOnly: true, projectAccess: false },
     { path: '/user', title: '成员', icon: 'User', adminOnly: true, projectAccess: false }
   ]

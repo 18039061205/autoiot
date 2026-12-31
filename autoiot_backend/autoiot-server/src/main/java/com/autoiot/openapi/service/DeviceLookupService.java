@@ -56,6 +56,7 @@ public class DeviceLookupService {
         snapshot.setDeviceProjectName(device.getDeviceProjectName());
         snapshot.setProjectRemark(device.getProjectRemark());
         snapshot.setOnlineStatus(device.getOnlineStatus());
+        snapshot.setAgentVersion(device.getAgentVersion());
         snapshot.setPrivateIp(device.getPrivateIp());
         snapshot.setPublicIp(device.getPublicIp());
         snapshot.setLastOnlineTime(device.getLastOnlineTime());

@@ -50,6 +50,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '设备详情', projectAccess: true }
       },
       {
+        path: 'agent-version',
+        name: 'AgentVersionManage',
+        component: () => import('@/views/AgentVersionManage.vue'),
+        meta: { title: '设备版本', adminOnly: true }
+      },
+      {
         path: 'device-type',
         name: 'DeviceTypeManage',
         component: () => import('@/views/DeviceTypeManage.vue'),

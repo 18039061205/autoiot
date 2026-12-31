@@ -186,6 +186,12 @@ public class DeviceMessageService {
             } else if ("ONLINE".equalsIgnoreCase(message.getStatus())) {
                 LocalDateTime now = TimeSupport.now();
                 deviceMapper.touchOnline(device.getId(), now);
+                String reported = message.getAgentVersion();
+                if (reported != null && reported.length() <= 32
+                        && reported.matches("(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)")) {
+                    deviceMapper.updateAgentVersion(device.getId(), reported);
+                    device.setAgentVersion(reported);
+                }
                 device.setOnlineStatus(1);
                 device.setLastOnlineTime(now);
                 cacheStore.cacheDevice(device);

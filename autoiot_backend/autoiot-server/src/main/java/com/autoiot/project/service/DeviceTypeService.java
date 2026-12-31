@@ -20,6 +20,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class DeviceTypeService {
 
+    private final AgentVersionService agentVersionService;
     private final AuDeviceTypeMapper deviceTypeMapper;
     private final AuDeviceMapper deviceMapper;
     private final ProjectSupport support;
@@ -72,6 +73,8 @@ public class DeviceTypeService {
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
         support.requireAdmin();
+        deviceTypeMapper.lockAll();
+        agentVersionService.requireTypeUnused(id);
         AuDeviceType type = deviceTypeMapper.selectById(id);
         if (type == null) {
             throw new BusinessException(ResultCode.DEVICE_TYPE_NOT_FOUND, "设备类型不存在");

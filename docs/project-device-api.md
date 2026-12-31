@@ -442,3 +442,10 @@
 
 ### 设备单日带宽
 GET /project/device/{id}/bandwidth?date=YYYY-MM-DD。date 可省略，默认北京时间今天，仅允许今天及前六天。返回 collectTime、uploadSpeed 数组（Mbps），按采集时间升序，时间区间左闭右开。权限与设备详情一致，未授权用户不能读取带宽。无数据返回空数组。页面单日曲线保留缺失采样断点。
+
+## Agent 版本管理
+管理员接口 GET /project/agent-version/page（version、pageNum、pageSize）、POST /project/agent-version、PUT /project/agent-version/{id}、DELETE /project/agent-version/{id}。
+保存字段 version、deviceTypeIds（字符串 ID 数组，1 至 100 项，服务端去重）、url（HTTP/HTTPS）、remark（可空，最多500字符）。version 最多32字符，三段非负整数且无前导零。返回增加 id（字符串）、deviceTypeNames、createdTime。
+表 agent_version.device_type 为类型 ID JSON 字符串数组。同版本不同记录的类型集合不得重叠，冲突返回409。有效版本引用的类型禁止删除，名称动态读取。
+实体业务 version 与锁字段 lock_version 分离。新增 V5 增量迁移增加版本表及 au_device.agent_version，不修改既有迁移。
+设备接口新增 agentVersion，值为实际心跳上报版本，与安装包登记无强制关联。管理员才可管理版本记录。

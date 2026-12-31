@@ -88,6 +88,7 @@ public class MqttAgentClient implements AutoCloseable {
         Map<String, Object> online = new LinkedHashMap<>();
         online.put("sn", config.sn());
         online.put("status", "ONLINE");
+        online.put("agentVersion", AgentVersion.AGENT_VERSION);
         publish(topic("status"), online);
     }
 
