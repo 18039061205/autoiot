@@ -47,6 +47,7 @@ class AgentVersionDatabaseTest {
             plugins.addInnerInterceptor(new com.baomidou.mybatisplus.extension.plugins.inner.OptimisticLockerInnerInterceptor());
             factory.setPlugins(plugins);
             var global = new GlobalConfig();
+            global.setDbConfig(new GlobalConfig.DbConfig());
             global.setMetaObjectHandler(new AutoMetaObjectHandler());
             com.baomidou.mybatisplus.core.toolkit.GlobalConfigUtils.setGlobalConfig(config, global);
             config.addMapper(AuAgentVersionMapper.class);
